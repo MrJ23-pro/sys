@@ -154,12 +154,60 @@ int exit_shell(int val)
 {
     exit(val);
 }
+
+int ftype(char *ref)
+{
+    struct stat st;
+    if (stat(ref, &st) != 0)
+    {
+        write(STDOUT_FILENO, "La référence n'existe pas\n", 29);
+        return -1;
+    }
+    
+    
+
+    if (S_ISREG(st.st_mode))
+    {
+        write(STDOUT_FILENO, "fichier régulier\n", 19);
+    }
+    else if (S_ISDIR(st.st_mode))
+    {
+        write(STDOUT_FILENO, "répertoire\n", 13);
+    }
+    else if (S_ISLNK(st.st_mode))
+    {
+        write(STDOUT_FILENO, "lien symbolique\n", 17);
+    }
+    else if (S_ISFIFO(st.st_mode))
+    {
+        write(STDOUT_FILENO, "tube\n",6);
+    }
+    else if (S_ISSOCK(st.st_mode))
+    {
+        write(STDOUT_FILENO, "socket\n", 8);
+    }
+    else if (S_ISCHR(st.st_mode))
+    {
+        write(STDOUT_FILENO, "character device\n", 18);
+    }
+    else if (S_ISBLK(st.st_mode))
+    {
+        write(STDOUT_FILENO, "block device\n", 14);
+    }
+    else
+    {
+        write(STDOUT_FILENO, "inconnue\n", 10);
+    }
+    return 0;
+}
+
+
 int main()
 {
     char commande[100];
 
     ssize_t reader;
-    int result=0;
+    int result = 0;
 
     while (1)
     {
@@ -167,29 +215,33 @@ int main()
         fflush(stdout);
 
         reader = read(STDIN_FILENO, commande, BUFFER_SIZE - 1);
-           if (reader == 0)
+        if (reader == 0)
         {
             exit_shell(0);
         }
-        else
-        if (reader <= 0)
+        else if (reader <= 0)
         {
             perror("erreur");
         }
-      
+
         commande[reader - 1] = '\0';
 
         if (strcmp(commande, "pwd") == 0)
         {
             char *current_path = ".";
 
-             result = mon_pwd(current_path);
-            
+            result = mon_pwd(current_path);
         }
 
         else if (strcmp(commande, "exit") == 0)
         {
             exit_shell(result);
+        }
+        else if (strncmp(commande, "ftype", 5) == 0)
+        {
+            char *ref = commande + 6;
+            
+            result=ftype(ref);
         }
 
         else
