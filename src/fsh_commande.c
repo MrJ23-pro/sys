@@ -32,6 +32,7 @@ char *nom_rep_courant(char *target)
     {
         goto error;
     }
+    
 
     while (1)
     {
@@ -202,6 +203,50 @@ int ftype(char *ref)
 }
 
 
+
+
+
+
+int mon_cd(char *ref) {
+    struct stat st;
+
+    if (ref == NULL) {
+        return -1;
+    }
+    if (strcmp(ref, "-") == 0) {
+        if (chdir("..") < 0) {
+         
+            return -1;
+        }
+        return 0;
+    }
+    if (strcmp(ref, "") == 0) {
+        char *home = getenv("HOME");
+        if (home == NULL) {
+            return -1;
+        }
+        if (chdir(home) < 0) {
+
+            return -1;
+        }
+        return 0;
+    }
+
+    if (stat(ref, &st) != 0) {
+        return -1;
+    }
+
+    if (!S_ISDIR(st.st_mode)) {
+        return -1;
+    }
+
+    if (chdir(ref) < 0) {
+        return -1;
+    }
+
+    return 0;
+}
+
 int main()
 {
     char commande[100];
@@ -232,6 +277,11 @@ int main()
 
             result = mon_pwd(current_path);
         }
+        else if (strncmp(commande,"cd",2)==0){
+            char *ref = commande +3;
+            int result=mon_cd(ref);
+        }
+    
 
         else if (strcmp(commande, "exit") == 0)
         {
