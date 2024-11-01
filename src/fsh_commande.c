@@ -93,15 +93,16 @@ error:
     return NULL;
 }
 int mon_pwd(char *current_path)
+
 {
-    int result=0;
+    int result = 0;
     char *rep = NULL;
     char *path = strdup(current_path);
     char *dirs[PATH_MAX];
     int count_dirs = 0;
     if (path == NULL)
     {
-        result=1;
+        result = 1;
         return result;
     }
 
@@ -110,12 +111,12 @@ int mon_pwd(char *current_path)
         rep = nom_rep_courant(path);
         if (rep == NULL)
         {
-            result=1;
+            result = 1;
             break;
         }
         if (count_dirs >= PATH_MAX)
         {
-            result=1;
+            result = 1;
 
             free(rep);
             break;
@@ -124,7 +125,7 @@ int mon_pwd(char *current_path)
         {
             dirs[count_dirs++] = rep;
         }
-        
+
         char new_path[PATH_MAX];
         snprintf(new_path, PATH_MAX, "%s/..", path);
         free(path);
@@ -132,7 +133,7 @@ int mon_pwd(char *current_path)
 
         if (path == NULL)
         {
-            result=1;
+            result = 1;
             free(rep);
             break;
         }
@@ -140,43 +141,62 @@ int mon_pwd(char *current_path)
 
     for (int i = count_dirs - 1; i >= 0; i--)
     {
-          write(STDOUT_FILENO, "/", 1); 
-        write(STDOUT_FILENO, dirs[i], strlen(dirs[i])); 
+        write(STDOUT_FILENO, "/", 1);
+        write(STDOUT_FILENO, dirs[i], strlen(dirs[i]));
         free(dirs[i]);
     }
-    write(STDOUT_FILENO , "\n",1);
+    write(STDOUT_FILENO, "\n", 1);
     free(path);
     return result;
+}
+
+int exit_shell(int val)
+{
+    exit(val);
 }
 int main()
 {
     char commande[100];
 
     ssize_t reader;
+    int result=0;
 
-    while(1){
+    while (1)
+    {
         write(STDOUT_FILENO, "fsh(JK)>", 8);
         fflush(stdout);
 
-        reader=read(STDIN_FILENO,commande,BUFFER_SIZE-1);
-        if (reader<=0){
+        reader = read(STDIN_FILENO, commande, BUFFER_SIZE - 1);
+           if (reader == 0)
+        {
+            exit_shell(0);
+        }
+        else
+        if (reader <= 0)
+        {
             perror("erreur");
         }
-        commande[reader-1]='\0';
+      
+        commande[reader - 1] = '\0';
 
-        if (strcmp(commande,"pwd")==0){
-             char *current_path = ".";
-    
-            int result=mon_pwd(current_path);;
-           
+        if (strcmp(commande, "pwd") == 0)
+        {
+            char *current_path = ".";
+
+             result = mon_pwd(current_path);
+            
         }
 
-        
+        else if (strcmp(commande, "exit") == 0)
+        {
+            exit_shell(result);
+        }
 
+        else
+        {
+            write(STDOUT_FILENO, "commande non reconnue\n", 23);
+        }
     }
 
-
-
-   
     return 0;
 }
