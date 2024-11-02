@@ -8,6 +8,8 @@
 #include <limits.h> //pour PATH_MAX
 #include <errno.h>
 #include <libgen.h>
+#include <readline/readline.h>
+#include <readline/history.h>
 #define BUFFER_SIZE 100
 
 char *nom_rep_courant(char *target)
@@ -32,7 +34,6 @@ char *nom_rep_courant(char *target)
     {
         goto error;
     }
-    
 
     while (1)
     {
@@ -164,8 +165,6 @@ int ftype(char *ref)
         write(STDOUT_FILENO, "La référence n'existe pas\n", 29);
         return -1;
     }
-    
-    
 
     if (S_ISREG(st.st_mode))
     {
@@ -181,7 +180,7 @@ int ftype(char *ref)
     }
     else if (S_ISFIFO(st.st_mode))
     {
-        write(STDOUT_FILENO, "tube\n",6);
+        write(STDOUT_FILENO, "tube\n", 6);
     }
     else if (S_ISSOCK(st.st_mode))
     {
@@ -202,102 +201,98 @@ int ftype(char *ref)
     return 0;
 }
 
-
-
-
-
-
-int mon_cd(char *ref) {
+int mon_cd(char *ref)
+{
     struct stat st;
 
-    if (ref == NULL) {
+    if (ref == NULL)
+    {
         return -1;
     }
-    if (strcmp(ref, "-") == 0) {
-        if (chdir("..") < 0) {
-         
+    if (strcmp(ref, "-") == 0)
+    {
+        if (chdir("..") < 0)
+        {
+
             return -1;
         }
         return 0;
     }
-    if (strcmp(ref, "") == 0) {
+    if (strcmp(ref, "") == 0)
+    {
         char *home = getenv("HOME");
-        if (home == NULL) {
+        if (home == NULL)
+        {
             return -1;
         }
-        if (chdir(home) < 0) {
+        if (chdir(home) < 0)
+        {
 
             return -1;
         }
         return 0;
     }
 
-    if (stat(ref, &st) != 0) {
+    if (stat(ref, &st) != 0)
+    {
         return -1;
     }
 
-    if (!S_ISDIR(st.st_mode)) {
+    if (!S_ISDIR(st.st_mode))
+    {
         return -1;
     }
 
-    if (chdir(ref) < 0) {
+    if (chdir(ref) < 0)
+    {
         return -1;
     }
 
     return 0;
 }
-
 int main()
 {
-    char commande[100];
-
-    ssize_t reader;
+    char *commande;
     int result = 0;
-
     while (1)
     {
-        write(STDOUT_FILENO, "fsh(JK)>", 8);
-        fflush(stdout);
-
-        reader = read(STDIN_FILENO, commande, BUFFER_SIZE - 1);
-        if (reader == 0)
+        commande = readline("fsh(JK)> ");
+        if (commande == NULL)
         {
-            exit_shell(0);
-        }
-        else if (reader <= 0)
-        {
-            perror("erreur");
+            exit_shell(result);
         }
 
-        commande[reader - 1] = '\0';
+        if (*commande != '\0') //<-ajout a l'istroique si commande non vide
+        {
+            add_history(commande);
+        }
 
         if (strcmp(commande, "pwd") == 0)
         {
             char *current_path = ".";
-
             result = mon_pwd(current_path);
         }
-        else if (strncmp(commande,"cd",2)==0){
-            char *ref = commande +3;
-            int result=mon_cd(ref);
+        else if (strncmp(commande, "cd", 2) == 0)
+        {
+            char *ref = commande + 3;
+            result = mon_cd(ref);
         }
-    
-
         else if (strcmp(commande, "exit") == 0)
         {
+            free(commande);
             exit_shell(result);
         }
         else if (strncmp(commande, "ftype", 5) == 0)
         {
             char *ref = commande + 6;
-            
-            result=ftype(ref);
+            result = ftype(ref);
         }
-
         else
         {
             write(STDOUT_FILENO, "commande non reconnue\n", 23);
         }
+
+        free(commande);
     }
 
     return 0;
