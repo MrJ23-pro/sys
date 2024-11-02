@@ -273,13 +273,39 @@ int mon_ls(char *ref){
     }
     return 0;
 }
+int mon_cat(char *ref){
+    pid_t pid=fork();
+
+    if (pid<0){
+        return -1;
+    }
+    if (pid==0){
+
+        char *argv[BUFFER_SIZE];
+        argv[0]="cat";
+        char *espacement=strtok(ref," ");
+        int i=1;
+        while(espacement!=NULL){
+            argv[i++]=espacement;
+            espacement=strtok(NULL," ");
+        }
+        argv[i]=NULL;
+        execvp(argv[0],argv);
+        exit(EXIT_FAILURE);
+    }
+    else{
+        wait(NULL);
+    }
+    return 0;
+       
+}
 int main()
 {
     char *commande;
     int result = 0;
     while (1)
     {
-        commande = readline("fsh(JK)> ");
+         commande = readline("\nfsh(JK)> ");
         if (commande == NULL)
         {
             exit_shell(result);
@@ -315,6 +341,12 @@ int main()
             char *ref = commande + 3;
             result = mon_ls(ref);
         }
+        else if (strncmp(commande, "cat", 3) == 0)
+        {
+            char *ref = commande + 4;
+            result = mon_cat(ref);
+        }
+        
         else
         {
             write(STDOUT_FILENO, "commande non reconnue\n", 23);
