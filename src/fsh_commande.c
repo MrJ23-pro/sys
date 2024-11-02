@@ -250,6 +250,29 @@ int mon_cd(char *ref)
 
     return 0;
 }
+int mon_ls(char *ref){
+    pid_t pid=fork();
+    if(pid<0){
+        return -1;
+    }
+    if (pid==0){
+            char *argv[BUFFER_SIZE];
+            argv[0]="ls";
+            char *espacement=strtok(ref," ");
+            int i=1;
+            while(espacement!=NULL){
+                argv[i++]=espacement;
+                espacement=strtok(NULL," ");
+            }
+            argv[i]=NULL;
+            execvp(argv[0],argv);
+            exit(EXIT_FAILURE);
+    }  
+    else{
+        wait(NULL);
+    }
+    return 0;
+}
 int main()
 {
     char *commande;
@@ -286,6 +309,11 @@ int main()
         {
             char *ref = commande + 6;
             result = ftype(ref);
+        }
+        else if (strncmp(commande, "ls", 2) == 0)
+        {
+            char *ref = commande + 3;
+            result = mon_ls(ref);
         }
         else
         {
