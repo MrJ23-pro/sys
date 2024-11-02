@@ -250,39 +250,14 @@ int mon_cd(char *ref)
 
     return 0;
 }
-int mon_ls(char *ref){
+int commande_externe(char *ref,char* commande){
     pid_t pid=fork();
-    if(pid<0){
-        return -1;
-    }
-    if (pid==0){
-            char *argv[BUFFER_SIZE];
-            argv[0]="ls";
-            char *espacement=strtok(ref," ");
-            int i=1;
-            while(espacement!=NULL){
-                argv[i++]=espacement;
-                espacement=strtok(NULL," ");
-            }
-            argv[i]=NULL;
-            execvp(argv[0],argv);
-            exit(EXIT_FAILURE);
-    }  
-    else{
-        wait(NULL);
-    }
-    return 0;
-}
-int mon_cat(char *ref){
-    pid_t pid=fork();
-
     if (pid<0){
         return -1;
     }
     if (pid==0){
-
         char *argv[BUFFER_SIZE];
-        argv[0]="cat";
+        argv[0]=commande;
         char *espacement=strtok(ref," ");
         int i=1;
         while(espacement!=NULL){
@@ -297,8 +272,9 @@ int mon_cat(char *ref){
         wait(NULL);
     }
     return 0;
-       
 }
+   
+
 int main()
 {
     char *commande;
@@ -339,12 +315,37 @@ int main()
         else if (strncmp(commande, "ls", 2) == 0)
         {
             char *ref = commande + 3;
-            result = mon_ls(ref);
+            result = commande_externe(ref,"ls");
         }
         else if (strncmp(commande, "cat", 3) == 0)
         {
             char *ref = commande + 4;
-            result = mon_cat(ref);
+            result = commande_externe(ref,"cat");
+        }
+        else if (strncmp(commande, "cp", 2) == 0)
+        {
+            char *ref = commande + 3;
+            result = commande_externe(ref,"cp");
+        }
+        else if (strncmp(commande, "mv", 2) == 0)
+        {
+            char *ref = commande + 3;
+            result = commande_externe(ref,"mv");
+        }
+        else if (strncmp(commande, "rm", 2) == 0)
+        {
+            char *ref = commande + 3;
+            result = commande_externe(ref,"rm");
+        }
+        else if (strncmp(commande, "mkdir", 5) == 0)
+        {
+            char *ref = commande + 6;
+            result = commande_externe(ref,"mkdir");
+        }
+        else if (strncmp(commande, "rmdir", 5) == 0)
+        {
+            char *ref = commande + 6;
+            result = commande_externe(ref,"rmdir");
         }
         
         else
