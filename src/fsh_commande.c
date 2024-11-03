@@ -94,62 +94,80 @@ error:
     }
     return NULL;
 }
-int mon_pwd(char *current_path)
+// int mon_pwd(char *current_path)
 
-{
-    int result = 0;
-    char *rep = NULL;
-    char *path = strdup(current_path);
-    char *dirs[PATH_MAX];
-    int count_dirs = 0;
-    if (path == NULL)
-    {
-        result = 1;
-        return result;
+// {
+//     int result = 0;
+//     char *rep = NULL;
+//     char *path = strdup(current_path);
+//     char *dirs[PATH_MAX];
+//     int count_dirs = 0;
+//     if (path == NULL)
+//     {
+//         result = 1;
+//         return result;
+//     }
+
+//     while (1)
+//     {
+//         rep = nom_rep_courant(path);
+//         if (rep == NULL)
+//         {
+//             result = 1;
+//             break;
+//         }
+//         if (count_dirs >= PATH_MAX)
+//         {
+//             result = 1;
+
+//             free(rep);
+//             break;
+//         }
+//         else
+//         {
+//             dirs[count_dirs++] = rep;
+//         }
+
+//         char new_path[PATH_MAX];
+//         snprintf(new_path, PATH_MAX, "%s/..", path);
+//         free(path);
+//         path = strdup(new_path);
+
+//         if (path == NULL)
+//         {
+//             result = 1;
+//             free(rep);
+//             break;
+//         }
+//     }
+
+//     for (int i = count_dirs - 1; i >= 0; i--)
+//     {
+//         write(STDOUT_FILENO, "/", 1);
+//         write(STDOUT_FILENO, dirs[i], strlen(dirs[i]));
+//         free(dirs[i]);
+//     }
+//     write(STDOUT_FILENO, "\n", 1);
+//     free(path);
+//     return result;
+// }
+
+int mon_pwd (char *current){
+    char path[PATH_MAX];
+
+    if (getcwd(path,sizeof(path))==NULL){
+        goto error;
     }
-
-    while (1)
-    {
-        rep = nom_rep_courant(path);
-        if (rep == NULL)
-        {
-            result = 1;
-            break;
-        }
-        if (count_dirs >= PATH_MAX)
-        {
-            result = 1;
-
-            free(rep);
-            break;
-        }
-        else
-        {
-            dirs[count_dirs++] = rep;
-        }
-
-        char new_path[PATH_MAX];
-        snprintf(new_path, PATH_MAX, "%s/..", path);
-        free(path);
-        path = strdup(new_path);
-
-        if (path == NULL)
-        {
-            result = 1;
-            free(rep);
-            break;
-        }
+    if (write(1,path,strlen(path))<0){
+        goto error;
     }
-
-    for (int i = count_dirs - 1; i >= 0; i--)
-    {
-        write(STDOUT_FILENO, "/", 1);
-        write(STDOUT_FILENO, dirs[i], strlen(dirs[i]));
-        free(dirs[i]);
+    if (write(1,"\n",1)<0){
+        goto error;
     }
-    write(STDOUT_FILENO, "\n", 1);
-    free(path);
-    return result;
+    return 0;
+
+    error:
+    return -1;
 }
 
 int exit_shell(int val)
@@ -207,14 +225,15 @@ int mon_cd(char *ref)
 
     if (ref == NULL)
     {
-        return -1;
+        goto error;
+        // return -1;
     }
     if (strcmp(ref, "-") == 0)
     {
         if (chdir("..") < 0)
         {
-
-            return -1;
+            goto error;
+           // return -1;
         }
         return 0;
     }
@@ -223,32 +242,39 @@ int mon_cd(char *ref)
         char *home = getenv("HOME");
         if (home == NULL)
         {
-            return -1;
+            goto error;
+           // return -1;
         }
         if (chdir(home) < 0)
         {
-
-            return -1;
+            goto error;
+            //return -1;
         }
         return 0;
     }
 
     if (stat(ref, &st) != 0)
     {
-        return -1;
+        goto error;
+       // return -1;
     }
 
     if (!S_ISDIR(st.st_mode))
     {
-        return -1;
+        goto error;
+        //return -1;
     }
 
     if (chdir(ref) < 0)
     {
-        return -1;
+        goto error;
+       // return -1;
     }
 
     return 0;
+
+    error :
+    return -1;
 }
 int commande_externe(char *ref,char* commande){
     pid_t pid=fork();
