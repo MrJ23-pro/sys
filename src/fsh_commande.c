@@ -161,12 +161,46 @@ int commande_externe(char *ref,char* commande){
     }
     return 0;
 }
+
+
+
+
+int my_for(char *ref,char *commande) {
+    DIR *dirp;
+    struct dirent *entry;
+    char path[PATH_MAX];
    
+
+    dirp = opendir(ref);
+
+    if (dirp == NULL) {
+        return -1;
+    }
+
+    while ((entry = readdir(dirp)) != NULL) {
+        if (strcmp(entry->d_name, ".") != 0 && strcmp(entry->d_name, "..") != 0) {
+            snprintf(path,sizeof(path),"%s/%s",ref,entry->d_name);
+
+            if (commande_externe(path,commande)==-1){
+                printf(" erreur  \n");
+            }            
+        }
+       
+    }
+
+    closedir(dirp);  // Close the directory to avoid memory leaks
+
+    return 0;
+}
+ 
 
 int main()
 {
     char *commande;
     int result = 0;
+      printf("Running my_for test on directory './test_directory' with command 'ls':\n");
+    result = my_for(".", "pwd");
+
     while (1)
     {
          commande = readline("\nfsh(JK)> ");
@@ -179,6 +213,7 @@ int main()
         {
             add_history(commande);
         }
+     
 
         if (strcmp(commande, "pwd") == 0)
         {
@@ -235,6 +270,7 @@ int main()
             char *ref = commande + 6;
             result = commande_externe(ref,"rmdir");
         }
+      
         
         else
         {
