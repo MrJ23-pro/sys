@@ -104,6 +104,9 @@ Répartition dans les deux amphis à venir.
   [programmes](Cours/code-cours-7) présentés en cours (+ un exemple
   encore plus simple de `fork`)
 
+* cours nº8 : processus, suite; [slides](Cours/cours_8.pdf) +
+  [programmes](Cours/code-cours-8) présentés en cours 
+
 
 # TD et TP
 
@@ -112,13 +115,20 @@ Répartition dans les deux amphis à venir.
 * [énoncé de TP nº3](TP/TP3/tp3.md) : entrées-sorties, encore
 * [énoncé de TP nº4](TP/TP4/tp4.md) : manipulation d'archives `tar`
 * [énoncé de TP nº5](TP/TP5/tp5.md) : manipulation d'archives `tar`, suite
+* [énoncé de TP nº6](TP/TP6/tp6.md) : parcours d'arborescences
+* [énoncé de TD nº7](TP/TD7/td7.pdf) : création de processus
 
 
 # Projet
 
 Le [sujet du projet](Projet/projet.md) est disponible.
 
-[Liste des équipes](Projet/equipes.md) déclarées au 1er novembre.
+Un [script de test](Projet/test.sh) est fourni. Pour l'utiliser, vous
+devez le placer à la racine de votre projet _sur une machine linux_, de 
+préférence une machine de l'UFR.
+
+[Liste des équipes](Projet/equipes.md) déclarées (actualisée le 6
+novembre).
 
 Par ailleurs, nous avons ouvert un [serveur
 discord](https://discord.gg/DsAWzppbCG) avec en particulier un salon
