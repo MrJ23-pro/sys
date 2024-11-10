@@ -188,7 +188,7 @@ int my_for(char *ref,char *commande) {
        
     }
 
-    closedir(dirp);  // Close the directory to avoid memory leaks
+    closedir(dirp);  
 
     return 0;
 }
