@@ -12,23 +12,25 @@
 #include <readline/history.h>
 #define BUFFER_SIZE 100
 
-
-
-int mon_pwd (char *current){
+int mon_pwd(char *current)
+{
     char path[PATH_MAX];
 
-    if (getcwd(path,sizeof(path))==NULL){
+    if (getcwd(path, sizeof(path)) == NULL)
+    {
         goto error;
     }
-    if (write(1,path,strlen(path))<0){
+    if (write(1, path, strlen(path)) < 0)
+    {
         goto error;
     }
-    if (write(1,"\n",1)<0){
+    if (write(1, "\n", 1) < 0)
+    {
         goto error;
     }
     return 0;
 
-    error:
+error:
     return -1;
 }
 
@@ -95,7 +97,7 @@ int mon_cd(char *ref)
         if (chdir("..") < 0)
         {
             goto error;
-           // return -1;
+            // return -1;
         }
         return 0;
     }
@@ -105,12 +107,12 @@ int mon_cd(char *ref)
         if (home == NULL)
         {
             goto error;
-           // return -1;
+            // return -1;
         }
         if (chdir(home) < 0)
         {
             goto error;
-            //return -1;
+            // return -1;
         }
         return 0;
     }
@@ -118,81 +120,94 @@ int mon_cd(char *ref)
     if (stat(ref, &st) != 0)
     {
         goto error;
-       // return -1;
+        // return -1;
     }
 
     if (!S_ISDIR(st.st_mode))
     {
         goto error;
-        //return -1;
+        // return -1;
     }
 
     if (chdir(ref) < 0)
     {
         goto error;
-       // return -1;
+        // return -1;
     }
 
     return 0;
 
-    error :
+error:
     return -1;
 }
-int commande_externe(char *ref,char* commande){
-    pid_t pid=fork();
-    if (pid<0){
+int commande_externe(char *ref, char *commande)
+{
+    pid_t pid = fork();
+    if (pid < 0)
+    {
         return -1;
     }
-    if (pid==0){
+    if (pid == 0)
+    {
         char *argv[BUFFER_SIZE];
-        argv[0]=commande;
-        char *espacement=strtok(ref," ");
-        int i=1;
-        while(espacement!=NULL){
-            argv[i++]=espacement;
-            espacement=strtok(NULL," ");
+        argv[0] = commande;
+        char *espacement = strtok(ref, " ");
+        int i = 1;
+        while (espacement != NULL)
+        {
+            argv[i++] = espacement;
+            espacement = strtok(NULL, " ");
         }
-        argv[i]=NULL;
-        execvp(argv[0],argv);
+        argv[i] = NULL;
+        execvp(argv[0], argv);
         exit(EXIT_FAILURE);
     }
-    else{
+    else
+    {
         wait(NULL);
     }
     return 0;
 }
+int my_for(char *ref, char *commande)
+{
 
-
-
-
-int my_for(char *ref,char *commande) {
-    DIR *dirp;
-    struct dirent *entry;
-    char path[PATH_MAX];
-   
-
-    dirp = opendir(ref);
-
-    if (dirp == NULL) {
+    if (ref == NULL || commande == NULL)
+    {
+        fprintf(stderr, "Répertoire ou commande non spécifiés.\n");
         return -1;
     }
 
-    while ((entry = readdir(dirp)) != NULL) {
-        if (strcmp(entry->d_name, ".") != 0 && strcmp(entry->d_name, "..") != 0) {
-             snprintf(path,sizeof(path),"%s/%s",ref,entry->d_name);
+    DIR *dirp;
+    struct dirent *entry;
+    char path[PATH_MAX];
 
-            if (commande_externe(path,commande)==-1){
-                printf(" erreur  \n");
-            }            
-        }
-       
+    dirp = opendir(ref);
+
+    if (dirp == NULL)
+    {
+        return -1;
     }
 
-    closedir(dirp);  
+    while ((entry = readdir(dirp)) != NULL)
+    {
+        if (strcmp(entry->d_name, ".") != 0 && strcmp(entry->d_name, "..") != 0)
+        {
+            if (snprintf(path, sizeof(path), "%s/%s", ref, entry->d_name) >= PATH_MAX)
+            {
+                fprintf(stderr, "Chemin trop long : %s/%s\n", ref, entry->d_name);
+                continue;
+            }
+            if (commande_externe(path, commande) == -1)
+            {
+                printf(" erreur  \n");
+            }
+        }
+    }
+
+    closedir(dirp);
 
     return 0;
 }
- 
 
 int main()
 {
@@ -202,7 +217,7 @@ int main()
 
     while (1)
     {
-         commande = readline("\nfsh(JK)> ");
+        commande = readline("\nfsh(JK)> ");
         if (commande == NULL)
         {
             exit_shell(result);
@@ -212,7 +227,6 @@ int main()
         {
             add_history(commande);
         }
-     
 
         if (strcmp(commande, "pwd") == 0)
         {
@@ -237,47 +251,29 @@ int main()
         else if (strncmp(commande, "ls", 2) == 0)
         {
             char *ref = commande + 3;
-            result = commande_externe(ref,"ls");
+            result = commande_externe(ref, "ls");
         }
         else if (strncmp(commande, "cat", 3) == 0)
         {
             char *ref = commande + 4;
-            result = commande_externe(ref,"cat");
+            result = commande_externe(ref, "cat");
         }
         else if (strncmp(commande, "cp", 2) == 0)
         {
             char *ref = commande + 3;
-            result = commande_externe(ref,"cp");
+            result = commande_externe(ref, "cp");
         }
         else if (strncmp(commande, "mv", 2) == 0)
         {
             char *ref = commande + 3;
-            result = commande_externe(ref,"mv");
+            result = commande_externe(ref, "mv");
         }
         else if (strncmp(commande, "rm", 2) == 0)
         {
             char *ref = commande + 3;
-            result = commande_externe(ref,"rm");
+            result = commande_externe(ref, "rm");
         }
         else if (strncmp(commande, "mkdir", 5) == 0)
         {
             char *ref = commande + 6;
-            result = commande_externe(ref,"mkdir");
-        }
-        else if (strncmp(commande, "rmdir", 5) == 0)
-        {
-            char *ref = commande + 6;
-            result = commande_externe(ref,"rmdir");
-        }
-      
-        
-        else
-        {
-            write(STDOUT_FILENO, "commande non reconnue\n", 23);
-        }
-
-        free(commande);
-    }
-
-    return 0;
-}
+            
