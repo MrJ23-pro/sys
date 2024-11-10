@@ -168,7 +168,7 @@ int commande_externe(char *ref,char* commande){
 int my_for(char *ref,char *commande) {
     DIR *dirp;
     struct dirent *entry;
-    //char path[PATH_MAX];
+    char path[PATH_MAX];
    
 
     dirp = opendir(ref);
@@ -179,9 +179,9 @@ int my_for(char *ref,char *commande) {
 
     while ((entry = readdir(dirp)) != NULL) {
         if (strcmp(entry->d_name, ".") != 0 && strcmp(entry->d_name, "..") != 0) {
-            // snprintf(path,sizeof(path),"%s/%s",ref,entry->d_name);
+             snprintf(path,sizeof(path),"%s/%s",ref,entry->d_name);
 
-            if (commande_externe(ref,commande)==-1){
+            if (commande_externe(path,commande)==-1){
                 printf(" erreur  \n");
             }            
         }
@@ -198,8 +198,7 @@ int main()
 {
     char *commande;
     int result = 0;
-      printf("Running my_for test on directory './test_directory' with command 'ls':\n");
-    result = my_for(".", "pwd");
+    result = my_for(".", "ls");
 
     while (1)
     {
