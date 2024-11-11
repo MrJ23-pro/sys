@@ -117,6 +117,7 @@ Répartition dans les deux amphis à venir.
 * [énoncé de TP nº5](TP/TP5/tp5.md) : manipulation d'archives `tar`, suite
 * [énoncé de TP nº6](TP/TP6/tp6.md) : parcours d'arborescences
 * [énoncé de TD nº7](TP/TD7/td7.pdf) : création de processus
+* [énoncé de TP nº8](TP/TP8/tp8.md) : synchronisation père-fils avec `wait`
 
 
 # Projet
@@ -127,7 +128,7 @@ Un [script de test](Projet/test.sh) est fourni. Pour l'utiliser, vous
 devez le placer à la racine de votre projet _sur une machine linux_, de 
 préférence une machine de l'UFR.
 
-[Liste des équipes](Projet/equipes.md) déclarées (actualisée le 6
+[Liste des équipes](Projet/equipes.md) déclarées (actualisée le 11
 novembre).
 
 Par ailleurs, nous avons ouvert un [serveur
