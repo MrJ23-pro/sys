@@ -107,6 +107,10 @@ Répartition dans les deux amphis à venir.
 * cours nº8 : processus, suite; [slides](Cours/cours_8.pdf) +
   [programmes](Cours/code-cours-8) présentés en cours 
 
+* cours nº9 : communication par tubes; [slides](Cours/cours_9.pdf) +
+  [programmes](Cours/code-cours-9) présentés en cours + un programme
+  additionnel montrant que `yes` est mal écrit et provoque des écritures
+  non atomiques
 
 # TD et TP
 
@@ -128,8 +132,7 @@ Un [script de test](Projet/test.sh) est fourni. Pour l'utiliser, vous
 devez le placer à la racine de votre projet _sur une machine linux_, de 
 préférence une machine de l'UFR.
 
-[Liste des équipes](Projet/equipes.md) déclarées (actualisée le 11
-novembre).
+[Liste des équipes](Projet/equipes.md) déclarées.
 
 Par ailleurs, nous avons ouvert un [serveur
 discord](https://discord.gg/DsAWzppbCG) avec en particulier un salon
