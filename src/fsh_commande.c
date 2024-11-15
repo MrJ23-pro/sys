@@ -268,7 +268,7 @@ int commande_externe(char *ref, char *commande)
 // }
    
 
-    int my_for(char *ref,char *commande) {
+    int my_for(char *ref_avec_option, char *ref,char *commande) {
 
      if (ref == NULL || commande == NULL) {
         fprintf(stderr, "Répertoire ou commande non spécifiés.\n");
@@ -289,8 +289,8 @@ int commande_externe(char *ref, char *commande)
 
     while ((entry = readdir(dirp)) != NULL) {
         if (strcmp(entry->d_name, ".") != 0 && strcmp(entry->d_name, "..") != 0) {
-               if (snprintf(path, sizeof(path), "%s/%s", ref, entry->d_name) >= PATH_MAX) {
-                fprintf(stderr, "Chemin trop long : %s/%s\n", ref, entry->d_name);
+               if (snprintf(path, sizeof(path), "%s/%s", ref_avec_option, entry->d_name) >= PATH_MAX) {
+                fprintf(stderr, "Chemin trop long : %s/%s\n", ref_avec_option, entry->d_name);
                 continue;  
             }
             if (commande_externe(path,commande)==-1){
@@ -306,6 +306,11 @@ int commande_externe(char *ref, char *commande)
 }
 
 
+
+
+
+
+
     
 
 
@@ -315,7 +320,7 @@ int main()
     char *commande;
     int result = 0;
 
-    result = my_for("-l -s ../*", "ls");
+   // result = my_for("-l -s ../*", "ls");
 
     while (1)
     {
@@ -325,11 +330,26 @@ int main()
             exit_shell(result);
         }
 
-        if (*commande != '\0') //<-ajout a l'istroique si commande non vide
+        if (*commande != '\0') // Ajout à l'historique si commande non vide
         {
             add_history(commande);
         }
+
+        // Découper la commande et ses arguments
         char *token = strtok(commande, " ");
+        int argc = 0; // Compteur d'arguments
+
+        // Compter le nombre d'arguments
+        while (token != NULL)
+        {
+            argc++;
+            token = strtok(NULL, " ");
+        }
+
+        printf("Nombre d'arguments : %d\n", argc);  // Affichage du nombre d'arguments
+
+        // Reprendre la première partie de la commande après avoir compté les arguments
+        token = strtok(commande, " ");
         char *arguments = strtok(NULL, "");
 
         if (strcmp(token, "pwd") == 0)
@@ -353,6 +373,7 @@ int main()
         {
             printf("%s", arguments);
             result = commande_externe(arguments, "ls");
+            printf("%d",argc);
         }
         else if (strcmp(token, "cat") == 0)
         {
