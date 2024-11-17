@@ -12,37 +12,46 @@
 #include <readline/history.h>
 #define BUFFER_SIZE 100
 
-int mon_pwd(char *current)
+int mon_pwd()
 {
     char path[PATH_MAX];
 
+    
     if (getcwd(path, sizeof(path)) == NULL)
     {
-        goto error;
+        
+        return -1;
     }
+
     if (write(1, path, strlen(path)) < 0)
     {
-        goto error;
+        return -1;
     }
+
+
     if (write(1, "\n", 1) < 0)
     {
-        goto error;
+        return -1;
     }
+
     return 0;
-
-error:
-    return -1;
 }
-
 int exit_shell(int val)
 {
     exit(val);
 }
 
-int ftype(char *ref)
+int ftype(char **ref)
 {
+    if (ref[2]!=NULL){
+        printf("Trop d'arguments");
+        return -1;
+    }
+    if (ref[1]==NULL){
+        printf("Pas d'arguments");
+    }
     struct stat st;
-    if (stat(ref, &st) != 0)
+    if (stat(ref[1], &st) != 0)
     {
         write(STDOUT_FILENO, "La référence n'existe pas\n", 29);
         return -1;
@@ -83,63 +92,65 @@ int ftype(char *ref)
     return 0;
 }
 
-int mon_cd(char *ref)
-{
-    struct stat st;
 
-    if (ref == NULL)
-    {
-        goto error;
-        // return -1;
+
+int mon_cd(char **arguments)
+{
+
+    if (arguments[2]!=NULL){
+        printf("Trop d'arguments \n");
+        return -1;
     }
-    if (strcmp(ref, "-") == 0)
-    {
-        if (chdir("..") < 0)
-        {
-            goto error;
-            // return -1;
-        }
-        return 0;
-    }
-    if (strcmp(ref, "") == 0)
+      if (arguments[1] == NULL)
     {
         char *home = getenv("HOME");
         if (home == NULL)
         {
-            goto error;
-            // return -1;
+         
+            return -1;
         }
         if (chdir(home) < 0)
         {
-            goto error;
-            // return -1;
+
+            return -1;
         }
         return 0;
     }
 
-    if (stat(ref, &st) != 0)
+    if (strcmp(arguments[1], "-") == 0)
     {
-        goto error;
-        // return -1;
+        if (chdir("..") < 0)
+        {
+
+            return -1;
+        }
+        return 0;
     }
+
+
+    struct stat st;
+    if (stat(arguments[1], &st) != 0)
+    {
+
+        return -1;
+    }
+
 
     if (!S_ISDIR(st.st_mode))
     {
-        goto error;
-        // return -1;
+        return -1;
     }
 
-    if (chdir(ref) < 0)
+    
+    if (chdir(arguments[1]) < 0)
     {
-        goto error;
-        // return -1;
+        perror("cd");
+        return -1;
     }
 
     return 0;
-
-error:
-    return -1;
 }
+
 int commande_externe(char *ref, char *commande)
 {
     pid_t pid = fork();
@@ -165,6 +176,32 @@ int commande_externe(char *ref, char *commande)
     else
     {
         wait(NULL);
+    }
+    return 0;
+}
+
+int commande_externebis(char **ref)
+{
+    pid_t pid = fork();
+    if (pid < 0) {
+        return -1;
+    }
+
+    if (pid == 0) {
+        char *argv[BUFFER_SIZE];
+        argv[0] = ref[0];
+
+        int i = 1;
+        while (ref[i] != NULL) {
+            argv[i++] = ref[i];
+        }
+        argv[i] = NULL;  
+
+       
+        execvp(argv[0], argv);
+        return -1;
+    } else {
+        wait(NULL);  
     }
     return 0;
 }
@@ -268,13 +305,12 @@ int commande_externe(char *ref, char *commande)
 // }
    
 
-    int my_for(char *ref_avec_option, char *ref,char *commande) {
+    int my_for(char *ref_avec_option,char *ref,char *commande) {
 
      if (ref == NULL || commande == NULL) {
-        fprintf(stderr, "Répertoire ou commande non spécifiés.\n");
         return -1;
     }
-
+    
     DIR *dirp;
     struct dirent *entry;
     char path[PATH_MAX];
@@ -305,11 +341,35 @@ int commande_externe(char *ref, char *commande)
     return 0;
 }
 
+char **parse_command(char *command) {
+    int buffer_size = BUFFER_SIZE; 
+    int index = 0;
+    char **tokens = malloc(buffer_size * sizeof(char *));
+    char *token;
 
+    if (!tokens) {
+        exit(EXIT_FAILURE);
+    }
 
+    token = strtok(command, " ");
+    while (token != NULL) {
+        tokens[index++] = token;
 
+    
+        if (index >= buffer_size) {
+            buffer_size *= 2;
+            tokens = realloc(tokens, buffer_size * sizeof(char *));
+            if (!tokens) {
+                exit(EXIT_FAILURE);
+            }
+        }
 
+        token = strtok(NULL, " ");
+    }
+    tokens[index] = NULL; 
 
+    return tokens;
+}
 
     
 
@@ -336,73 +396,52 @@ int main()
         }
 
         // Découper la commande et ses arguments
+
+        char **argumentstest = parse_command(commande);
         char *token = strtok(commande, " ");
-        int argc = 0; // Compteur d'arguments
+        // int argc = 0; // Compteur d'arguments
 
         // Compter le nombre d'arguments
-        while (token != NULL)
-        {
-            argc++;
-            token = strtok(NULL, " ");
-        }
+        // while (token != NULL)
+        // {
+        //     argc++;
+        //     token = strtok(NULL, " ");
+        // }
 
-        printf("Nombre d'arguments : %d\n", argc);  // Affichage du nombre d'arguments
+        //printf("Nombre d'arguments : %d\n", argc);  // Affichage du nombre d'arguments
 
         // Reprendre la première partie de la commande après avoir compté les arguments
-        token = strtok(commande, " ");
+        //token = strtok(commande, " ");
         char *arguments = strtok(NULL, "");
 
-        if (strcmp(token, "pwd") == 0)
+        if (strcmp(argumentstest[0], "pwd") == 0)
         {
             result = mon_pwd(NULL);
         }
-        else if (strcmp(token, "cd") == 0)
+        else if (strcmp(argumentstest[0], "cd") == 0)
         {
-            result = mon_cd(arguments);
+            result = mon_cd(argumentstest);
         }
         else if (strcmp(token, "exit") == 0)
         {
             free(commande);
             exit_shell(result);
         }
-        else if (strcmp(token, "ftype") == 0)
-        {
-            result = ftype(arguments);
+        else if (strcmp(argumentstest[0], "ftype") == 0)
+        {   
+
+            result = ftype(argumentstest);
         }
-        else if (strcmp(token, "ls") == 0)
+        else if (commande_externebis(argumentstest)!=-1)
         {
-            printf("%s", arguments);
-            result = commande_externe(arguments, "ls");
-            printf("%d",argc);
-        }
-        else if (strcmp(token, "cat") == 0)
-        {
-            result = commande_externe(arguments, "cat");
-        }
-        else if (strcmp(token, "cp") == 0)
-        {
-            result = commande_externe(arguments, "cp");
-        }
-        else if (strcmp(token, "mv") == 0)
-        {
-            result = commande_externe(arguments, "mv");
-        }
-        else if (strcmp(token, "rm") == 0)
-        {
-            result = commande_externe(arguments, "rm");
-        }
-        else if (strcmp(token, "mkdir") == 0)
-        {
-            result = commande_externe(arguments, "mkdir");
-        }
-        else if (strcmp(token, "rmdir") == 0)
-        {
-            result = commande_externe(arguments, "rmdir");
+            result = 0;
         }
         else
         {
             write(STDOUT_FILENO, "commande non reconnue\n", 23);
         }
+
+        free(argumentstest);
 
         free(commande);
     }
