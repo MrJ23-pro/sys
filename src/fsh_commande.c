@@ -34,17 +34,10 @@ int mon_pwd()
 
     return 0;
 }
-int exit_shell(int val, char **arguments)
+int exit_shell(int val)
 {
-    if (arguments[1] != NULL)
-    {
-        printf("Trop d'arguments");
-        return -1;
-    }
-    else
-    {
         exit(val);
-    }
+    
 }
 
 int ftype(char **ref)
@@ -148,7 +141,7 @@ int mon_cd(char **arguments)
 
     if (chdir(arguments[1]) < 0)
     {
-        perror("cd");
+        printf("cd\n");
         return -1;
     }
 
@@ -188,45 +181,44 @@ int commande_externebis(char **ref)
 
 int my_for(char **arguments, size_t taille)
 {
-
-    char **tableau = malloc(BUFFER_SIZE * sizeof(char *));
-
-    for (size_t i = 0; i < taille; i++)
+    if (taille < 6)
     {
-        if (arguments[i] == NULL)
-        {
-            printf("Erreur1");
-
-            return -1;
-        }
-    }
-    if (strcmp(arguments[2], "in") != 0 || strcmp(arguments[4], "{") != 0 || strcmp(arguments[taille - 1], "}") != 0)
-    {
-        printf("Erreur2");
+        printf("Erreur : arguments insuffisants\n");
         return -1;
     }
+
+    if (strcmp(arguments[2], "in") != 0 || strcmp(arguments[4], "{") != 0 || strcmp(arguments[taille - 1], "}") != 0)
+    {
+        printf("Erreur : syntaxe invalide\n");
+        return -1;
+    }
+
+    char **tableau = malloc(BUFFER_SIZE * sizeof(char *));
+    if (tableau == NULL)
+    {
+        printf("Erreur d'allocation mémoire pour tableau\n");
+        return -1;
+    }
+
 
     tableau[0] = arguments[5];
     int j = 1;
-  
 
-    for (size_t i = 6; i < taille-1; i++)
+    for (size_t i = 6; i < taille - 1; i++)
     {
-     
         tableau[j++] = arguments[i];
-    
     }
 
-    DIR *dirp;
-    struct dirent *entry;
-    char path[PATH_MAX];
-
-    dirp = opendir(arguments[3]);
-
+    DIR *dirp = opendir(arguments[3]);
     if (dirp == NULL)
     {
+        printf("Erreur lors de l'ouverture du répertoire\n");
+        free(tableau); 
         return -1;
     }
+
+    struct dirent *entry;
+    char path[PATH_MAX];
 
     while ((entry = readdir(dirp)) != NULL)
     {
@@ -237,19 +229,33 @@ int my_for(char **arguments, size_t taille)
                 fprintf(stderr, "Chemin trop long : %s/%s\n", arguments[3], entry->d_name);
                 continue;
             }
-            tableau[j] = path;
+
+ 
+            char *dynamic_path = strdup(path);
+            if (dynamic_path == NULL)
+            {
+                printf("Erreur d'allocation mémoire pour chemin\n");
+                continue;
+            }
+
+            tableau[j] = dynamic_path;
             if (commande_externebis(tableau) == -1)
             {
-                printf(" erreur  \n");
+                printf("Erreur lors de l'exécution de la commande pour : %s\n", dynamic_path);
             }
+
+   
+            free(dynamic_path);
         }
     }
-    free(tableau);
 
+    // Libérer les ressources
+    free(tableau);
     closedir(dirp);
 
     return 0;
 }
+
 
 char **parse_command(char *command, size_t *taille)
 {
@@ -260,7 +266,8 @@ char **parse_command(char *command, size_t *taille)
 
     if (!tokens)
     {
-        exit(EXIT_FAILURE);
+        printf("Erreur d'allocation initiale\n");
+        return -1;
     }
 
     token = strtok(command, " ");
@@ -268,46 +275,62 @@ char **parse_command(char *command, size_t *taille)
     {
         tokens[index++] = token;
 
+        // Vérification si la taille allouée est insuffisante
         if (index >= buffer_size)
         {
             buffer_size *= 2;
-            tokens = realloc(tokens, buffer_size * sizeof(char *));
-            if (!tokens)
+            char **temp = realloc(tokens, buffer_size * sizeof(char *));
+            if (!temp)
             {
-                exit(EXIT_FAILURE);
+                free(tokens);
+                printf("Erreur de réallocation\n");
+                return -1;
             }
+            tokens = temp;
         }
 
         token = strtok(NULL, " ");
     }
+
     tokens[index] = NULL;
-    *taille = index;
+    *taille = index;    
 
     return tokens;
 }
+
 
 int main()
 {
     char *commande;
     int result = 0;
     size_t taille = 0;
+    
 
     // result = my_for("-l -s ../*", "ls");
 
     while (1)
     {
+       // rl_outstream=stderr;
         commande = readline("\nfsh(JK)> ");
+        
         if (commande == NULL)
         {
-            break;
+            printf("commandevide\n");
+             abort();
+            free(commande);
+            rl_clear_history();
+            //exit_shell(result);
+           
         }
 
         if (*commande != '\0') // Ajout à l'historique si commande non vide
         {
             add_history(commande);
         }
-
-        // Découper la commande et ses arguments
+        if (*commande == '\0') { // Commande vide
+         free(commande);
+            continue;
+        }
 
         char **argumentstest = parse_command(commande, &taille);
         char *token = strtok(commande, " ");
@@ -327,7 +350,8 @@ int main()
 
             free(argumentstest);
             free(commande);
-            exit_shell(result, argumentstest);
+            rl_clear_history();
+            exit_shell(result);
         }
         else if (strcmp(argumentstest[0], "ftype") == 0)
         {
@@ -345,13 +369,17 @@ int main()
 
         else
         {
-            write(STDOUT_FILENO, "commande non reconnue\n", 23);
+            //write(STDOUT_FILENO, "commande non reconnue\n", 23);
+            printf("commande non reconnue\n");
+            printf("%s \n",commande);
         }
 
         free(argumentstest);
-
+        
         free(commande);
+        
     }
+  
 
     return 0;
 }
