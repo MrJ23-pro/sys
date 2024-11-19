@@ -267,7 +267,8 @@ char **parse_command(char *command, size_t *taille)
     if (!tokens)
     {
         printf("Erreur d'allocation initiale\n");
-        return -1;
+        exit(EXIT_FAILURE);
+        
     }
 
     token = strtok(command, " ");
@@ -284,7 +285,7 @@ char **parse_command(char *command, size_t *taille)
             {
                 free(tokens);
                 printf("Erreur de réallocation\n");
-                return -1;
+                exit(EXIT_FAILURE);
             }
             tokens = temp;
         }
@@ -371,7 +372,7 @@ int main()
         {
             //write(STDOUT_FILENO, "commande non reconnue\n", 23);
             printf("commande non reconnue\n");
-            printf("%s \n",commande);
+
         }
 
         free(argumentstest);
