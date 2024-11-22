@@ -112,6 +112,10 @@ Répartition dans les deux amphis à venir.
   additionnel montrant que `yes` est mal écrit et provoque des écritures
   non atomiques
 
+* cours nº10 : tubes, suite; [slides](Cours/cours_10.pdf) +
+  [programmes](Cours/code-cours-10) présentés en cours 
+
+
 # TD et TP
 
 * [énoncé de TP nº1](TP/TP1/tp1.pdf) : `ssh` et rappels
@@ -122,6 +126,7 @@ Répartition dans les deux amphis à venir.
 * [énoncé de TP nº6](TP/TP6/tp6.md) : parcours d'arborescences
 * [énoncé de TD nº7](TP/TD7/td7.pdf) : création de processus
 * [énoncé de TP nº8](TP/TP8/tp8.md) : synchronisation père-fils avec `wait`
+* [énoncé de TP nº9](TP/TP9/tp9.md) : communication et synchronisation par tubes
 
 
 # Projet
