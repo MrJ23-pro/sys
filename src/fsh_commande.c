@@ -3,6 +3,7 @@
 #include <unistd.h>
 #include <sys/types.h>
 #include <sys/stat.h>
+#include <sys/wait.h>
 #include <dirent.h>
 #include <string.h>
 #include <limits.h> //pour PATH_MAX
@@ -12,23 +13,31 @@
 #include <readline/history.h>
 #define BUFFER_SIZE 100
 
+#define ANSI_GREEN "\001\033[32m\002"
+#define ANSI_RED "\001\033[91m\002"
+#define ANSI_BLUE "\001\033[34m\002"
+#define ANSI_CYAN "\001\033[36m\002"
+#define ANSI_RESET "\001\033[00m\002"
+
 int mon_pwd()
 {
     char path[PATH_MAX];
 
     if (getcwd(path, sizeof(path)) == NULL)
     {
-
+        perror("getcwd");
         return -1;
     }
 
     if (write(1, path, strlen(path)) < 0)
     {
+        perror("write");
         return -1;
     }
 
     if (write(1, "\n", 1) < 0)
     {
+        perror("write");
         return -1;
     }
 
@@ -111,7 +120,7 @@ int mon_cd(char **arguments)
         }
         if (chdir(home) < 0)
         {
-
+            perror("chdir");
             return -1;
         }
         return 0;
@@ -121,7 +130,7 @@ int mon_cd(char **arguments)
     {
         if (chdir("..") < 0)
         {
-
+            perror("chdir");
             return -1;
         }
         return 0;
@@ -130,7 +139,7 @@ int mon_cd(char **arguments)
     struct stat st;
     if (stat(arguments[1], &st) != 0)
     {
-
+        perror("stat");
         return -1;
     }
 
@@ -141,7 +150,7 @@ int mon_cd(char **arguments)
 
     if (chdir(arguments[1]) < 0)
     {
-        printf("cd\n");
+        perror("chdir");
         return -1;
     }
 
@@ -169,6 +178,7 @@ int commande_externebis(char **ref)
         argv[i] = NULL;
 
         execvp(argv[0], argv);
+        perror("execvp");
         return -1;
     }
     else
@@ -256,9 +266,48 @@ int my_for(char **arguments, size_t taille)
     return 0;
 }
 
+void tronquer_repertoire(const char *cwd, char *output, size_t max_len) {
+    size_t len = strlen(cwd);
+
+    if (len <= max_len) {
+      snprintf(output, max_len + 1, "%s", cwd);
+    } else {
+        snprintf(output, max_len + 1, "...%s", cwd + (len - max_len + 3));
+    }
+}
+
+
+void construire_prompt(char *prompt, size_t taille, int last_status, const char *cwd) {
+    char truncated_cwd[31];
+    const char *status_color = last_status == 0 ? ANSI_GREEN : ANSI_RED;
+    const char *dir_color = ANSI_BLUE;
+
+    // Déterminer le statut à afficher
+    char status[10];
+    if (last_status ==6. ) {  // a changer quand on fera les signaux    
+         snprintf(status, sizeof(status), "SIG");
+       
+    }
+    else{
+         snprintf(status, sizeof(status), "%d", last_status);
+    }
+     int visible_path_limit = 30 - (int)(strlen(status) + 4);
+
+    // Tronquer le répertoire si nécessaire
+    tronquer_repertoire(cwd, truncated_cwd, visible_path_limit); // Limiter le répertoire à 30 - taille fixe restante
+
+    // Construire le prompt
+    snprintf(prompt, taille, "%s[%s]%s%s%s$ ", 
+             status_color, status, 
+             dir_color, truncated_cwd, 
+             ANSI_RESET);
+}
+
+
 
 char **parse_command(char *command, size_t *taille)
 {
+    
     int buffer_size = BUFFER_SIZE;
     int index = 0;
     char **tokens = malloc(buffer_size * sizeof(char *));
@@ -300,8 +349,13 @@ char **parse_command(char *command, size_t *taille)
 }
 
 
+
+
+
 int main()
 {
+    char prompt[1080]; // Taille suffisante pour le prompt
+    char cwd[1024]; 
     char *commande;
     int result = 0;
     size_t taille = 0;
@@ -311,16 +365,23 @@ int main()
 
     while (1)
     {
+        if (getcwd(cwd, sizeof(cwd)) == NULL) {
+            perror("getcwd() error");
+            break;
+        }
+
+        // Construire le prompt
+        construire_prompt(prompt, sizeof(prompt), result, cwd);
+
        // rl_outstream=stderr;
-        commande = readline("\nfsh(JK)> ");
+        commande = readline(prompt);
         
         if (commande == NULL)
         {
             printf("commandevide\n");
-             abort();
             free(commande);
             rl_clear_history();
-            //exit_shell(result);
+            exit_shell(result);
            
         }
 
@@ -340,7 +401,7 @@ int main()
 
         if (strcmp(argumentstest[0], "pwd") == 0)
         {
-            result = mon_pwd(NULL);
+            result = mon_pwd();
         }
         else if (strcmp(argumentstest[0], "cd") == 0)
         {
@@ -363,15 +424,9 @@ int main()
         {
             result = my_for(argumentstest, taille);
         }
-        else if (commande_externebis(argumentstest) != -1)
-        {
-            result = 0;
-        }
-
         else
         {
-            //write(STDOUT_FILENO, "commande non reconnue\n", 23);
-            printf("commande non reconnue\n");
+            result=commande_externebis(argumentstest);
 
         }
 
