@@ -171,9 +171,11 @@ int commande_externebis(char **ref)
         argv[0] = ref[0];
 
         int i = 1;
+        int r=1;
         while (ref[i] != NULL)
         {
-            argv[i++] = ref[i];
+            argv[i++] = ref[r];
+            r++;
         }
         argv[i] = NULL;
 
@@ -373,14 +375,14 @@ int main()
         // Construire le prompt
         construire_prompt(prompt, sizeof(prompt), result, cwd);
 
-       // rl_outstream=stderr;
+        rl_outstream=stderr;
         commande = readline(prompt);
         
         if (commande == NULL)
         {
             printf("commandevide\n");
             free(commande);
-            rl_clear_history();
+            clear_history();
             exit_shell(result);
            
         }
@@ -412,7 +414,7 @@ int main()
 
             free(argumentstest);
             free(commande);
-            rl_clear_history();
+            clear_history();
             exit_shell(result);
         }
         else if (strcmp(argumentstest[0], "ftype") == 0)
