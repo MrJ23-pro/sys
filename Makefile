@@ -7,27 +7,38 @@ CFLAGS =
 LDFLAGS = -lreadline
 
 # ** Nom de l'exécutable et source **
-SRC = fsh.c
+SRCS = main.c internal_command.c iterative_command.c external_command.c shell.c
+OBJS = $(SRCS:.c=.o)
+HEADERS = internal_command.h iterative_command.h external_command.h shell.h
+# ** Nom de l'exécutable **
 EXEC = $(NAME)
 
 # ** Règle par défaut (compilation, lien et exécution) **
 all: $(EXEC)
 	./$(EXEC)
 
-# ** Compilation de l'exécutable directement à partir du fichier source **
-$(EXEC): $(SRC)
-	$(CC) $(CFLAGS) $(SRC) -o $(EXEC) $(LDFLAGS)
+# ** Compilation de l'exécutable à partir des fichiers objets **
+$(EXEC): $(OBJS)
+	$(CC) $(OBJS) -o $(EXEC) $(LDFLAGS)
 
-# ** Nettoyage de l'exécutable **
+# ** Compilation des fichiers objets à partir des sources **
+%.o: %.c $(HEADERS)
+	$(CC) $(CFLAGS) -c $< -o $@
+
+# ** Nettoyage des fichiers objets **
 clean:
+	rm -f $(OBJS)
+
+# ** Nettoyage complet : objets + exécutable **
+fclean: clean
 	rm -f $(EXEC)
 
 # ** Recompilation complète **
-re: clean all
+re: fclean all
 
-# ** Exécution du programme **
+# ** Exécution manuelle du programme **
 run: $(EXEC)
 	./$(EXEC)
 
 # ** Règles spéciales **
-.PHONY: all clean re run
+.PHONY: all clean fclean re run
