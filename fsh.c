@@ -26,132 +26,155 @@ int mon_pwd()
     if (getcwd(path, sizeof(path)) == NULL)
     {
         perror("getcwd");
-        return -1;
+        return 1;
     }
 
     if (write(1, path, strlen(path)) < 0)
     {
         perror("write");
-        return -1;
+        return 1;
     }
 
     if (write(1, "\n", 1) < 0)
     {
         perror("write");
-        return -1;
+        return 1;
     }
 
     return 0;
 }
-int exit_shell(int val)
+void exit_shell(int result,char **arguments )
 {
-        exit(val);
-    
+    int exit_value = result; // Valeur par défaut
+
+    // Si arguments est NULL, utiliser simplement la valeur par défaut
+    if (arguments != NULL && arguments[1] != NULL)
+    {
+        char *endptr;
+        long value = strtol(arguments[1], &endptr, 10); // Convertit l'argument en entier
+        if (*endptr == '\0') // Vérifie si la conversion est valide (pas de caractères restants)
+        {
+            exit_value = (int)value; // Assigne la valeur convertie
+        }
+        else
+        {
+            printf("Argument invalide pour 'exit': %s\n", arguments[1]);
+        }
+    }
+
+    // Libérer les arguments si nécessaires
+    if (arguments != NULL)
+    {
+        free(arguments);
+    }
+
+    clear_history(); // Nettoyer l'historique
+    exit(exit_value); // Quitter avec le code approprié
 }
 
-int ftype(char **ref)
+int ftype(char **ref,size_t taille)
 {
-    if (ref[2] != NULL)
-    {
-        printf("Trop d'arguments");
-        return -1;
+    if (taille>2){
+        printf("Trop d'arguments\n");
+        return 1;
     }
     if (ref[1] == NULL)
     {
-        printf("Pas d'arguments");
+        printf("Pas d'arguments\n");
+        return 1;
     }
     struct stat st;
-    if (stat(ref[1], &st) != 0)
+    if (lstat(ref[1], &st) != 0)
     {
-        write(STDOUT_FILENO, "La référence n'existe pas\n", 29);
-        return -1;
+        perror("ftype");
+        return 1;
     }
 
     if (S_ISREG(st.st_mode))
     {
-        write(STDOUT_FILENO, "fichier régulier\n", 19);
+        if (write(STDOUT_FILENO, "regular file\n", 13)<0){
+            return 1;
+        }
     }
     else if (S_ISDIR(st.st_mode))
     {
-        write(STDOUT_FILENO, "répertoire\n", 13);
+        if(write(STDOUT_FILENO, "directory\n", 10)<0){
+            return 1;
+        }
+      
     }
     else if (S_ISLNK(st.st_mode))
     {
-        write(STDOUT_FILENO, "lien symbolique\n", 17);
+       if ( write(STDOUT_FILENO, "symbolic link\n", 14)<0){
+        return 1;
+       }
     }
     else if (S_ISFIFO(st.st_mode))
     {
-        write(STDOUT_FILENO, "tube\n", 6);
-    }
-    else if (S_ISSOCK(st.st_mode))
-    {
-        write(STDOUT_FILENO, "socket\n", 8);
-    }
-    else if (S_ISCHR(st.st_mode))
-    {
-        write(STDOUT_FILENO, "character device\n", 18);
-    }
-    else if (S_ISBLK(st.st_mode))
-    {
-        write(STDOUT_FILENO, "block device\n", 14);
+        if (write(STDOUT_FILENO, "named pipe\n", 11)<0){
+        return 1;}
     }
     else
     {
-        write(STDOUT_FILENO, "inconnue\n", 10);
+       if ( write(STDOUT_FILENO, "other\n", 6)<0){
+        return 1;
+        }
     }
     return 0;
 }
 
-int mon_cd(char **arguments)
-{
+int mon_cd(char **arguments) {
+    char cwd[PATH_MAX]; 
 
-    if (arguments[2] != NULL)
-    {
-        printf("Trop d'arguments \n");
-        return -1;
+    if (getcwd(cwd, sizeof(cwd)) == NULL) {
+        perror("getcwd");
+        return 1;
     }
-    if (arguments[1] == NULL)
-    {
+
+    if (arguments[1] == NULL) {
         char *home = getenv("HOME");
-        if (home == NULL)
-        {
-
-            return -1;
+        if (home == NULL) {
+            return 1;
         }
-        if (chdir(home) < 0)
-        {
+
+        
+        setenv("OLDPWD", cwd, 1);
+
+        if (chdir(home) < 0) {
             perror("chdir");
-            return -1;
+            return 1;
         }
         return 0;
     }
 
-    if (strcmp(arguments[1], "-") == 0)
-    {
-        if (chdir("..") < 0)
-        {
-            perror("chdir");
-            return -1;
+    if (strcmp(arguments[1], "-") == 0) {
+        char *oldpwd = getenv("OLDPWD");
+        if (oldpwd == NULL) {
+            return 1;
         }
+
+        if (chdir(oldpwd) < 0) {
+            perror("chdir");
+            return 1;
+        }
+
+        
+        setenv("OLDPWD", cwd, 1);
         return 0;
     }
 
+    
     struct stat st;
-    if (stat(arguments[1], &st) != 0)
-    {
+    if (stat(arguments[1], &st) != 0 || !S_ISDIR(st.st_mode)) {
         perror("stat");
-        return -1;
+        return 1;
     }
 
-    if (!S_ISDIR(st.st_mode))
-    {
-        return -1;
-    }
+    setenv("OLDPWD", cwd, 1);
 
-    if (chdir(arguments[1]) < 0)
-    {
+    if (chdir(arguments[1]) < 0) {
         perror("chdir");
-        return -1;
+        return 1;
     }
 
     return 0;
@@ -162,61 +185,64 @@ int commande_externebis(char **ref)
     pid_t pid = fork();
     if (pid < 0)
     {
-        return -1;
+        perror("fork");
+        return 1;
     }
 
     if (pid == 0)
     {
-        char *argv[BUFFER_SIZE];
-        argv[0] = ref[0];
-
-        int i = 1;
-        int r=1;
-        while (ref[i] != NULL)
-        {
-            argv[i++] = ref[r];
-            r++;
-        }
-        argv[i] = NULL;
-
-        execvp(argv[0], argv);
+       
+        execvp(ref[0], ref);
         perror("execvp");
-        return -1;
+        exit(EXIT_FAILURE); 
     }
     else
     {
-        wait(NULL);
+        int status;
+        waitpid(pid, &status, 0);
+
+        if (WIFEXITED(status))
+        {
+            int return_code = WEXITSTATUS(status);
+          
+    
+            return return_code;
+        }
+        else
+        {
+  
+       
+            return 1;
+        }
     }
-    return 0;
 }
 
 
 int my_for(char **arguments, size_t taille)
 {
-    if (taille < 6)
+    if (taille < 8)
     {
         printf("Erreur : arguments insuffisants\n");
-        return -1;
+        return 1;
     }
 
     if (strcmp(arguments[2], "in") != 0 || strcmp(arguments[4], "{") != 0 || strcmp(arguments[taille - 1], "}") != 0)
     {
         printf("Erreur : syntaxe invalide\n");
-        return -1;
+        return 1;
     }
 
     char **tableau = malloc(BUFFER_SIZE * sizeof(char *));
     if (tableau == NULL)
     {
         printf("Erreur d'allocation mémoire pour tableau\n");
-        return -1;
+        return 1;
     }
-
 
     tableau[0] = arguments[5];
     int j = 1;
 
-    for (size_t i = 6; i < taille - 1; i++)
+    for (size_t i = 6; i < taille - 2; i++)
     {
         tableau[j++] = arguments[i];
     }
@@ -225,8 +251,8 @@ int my_for(char **arguments, size_t taille)
     if (dirp == NULL)
     {
         printf("Erreur lors de l'ouverture du répertoire\n");
-        free(tableau); 
-        return -1;
+        free(tableau);
+        return 1;
     }
 
     struct dirent *entry;
@@ -242,7 +268,6 @@ int my_for(char **arguments, size_t taille)
                 continue;
             }
 
- 
             char *dynamic_path = strdup(path);
             if (dynamic_path == NULL)
             {
@@ -251,65 +276,90 @@ int my_for(char **arguments, size_t taille)
             }
 
             tableau[j] = dynamic_path;
-            if (commande_externebis(tableau) == -1)
+
+            if ((strcmp(tableau[0], "cd")==0)){
+                if (mon_cd(tableau) != 0)
+                {
+    
+                    printf("Erreur lors de l'exécution de la commande pour : %s\n", dynamic_path);
+                }
+            }
+            else if ((strcmp(tableau[0], "pwd")==0)){
+                
+                if (mon_pwd() != 0)
+                {
+                    printf("Erreur lors de l'exécution de la commande pour : %s\n", dynamic_path);
+                }
+            }
+           
+            else if ((strcmp(tableau[0], "ftype")==0)){
+            
+                ftype(tableau,j);
+                
+            }
+            else  {
+             if (commande_externebis(tableau) == 1)
             {
                 printf("Erreur lors de l'exécution de la commande pour : %s\n", dynamic_path);
             }
 
-   
             free(dynamic_path);
         }
+            }
     }
 
-    // Libérer les ressources
+   
     free(tableau);
     closedir(dirp);
 
     return 0;
 }
 
-void tronquer_repertoire(const char *cwd, char *output, size_t max_len) {
+void tronquer_repertoire(const char *cwd, char *output, size_t max_len)
+{
     size_t len = strlen(cwd);
 
-    if (len <= max_len) {
-      snprintf(output, max_len + 1, "%s", cwd);
-    } else {
+    if (len <= max_len)
+    {
+        snprintf(output, max_len + 1, "%s", cwd);
+    }
+    else
+    {
         snprintf(output, max_len + 1, "...%s", cwd + (len - max_len + 3));
     }
 }
 
-
-void construire_prompt(char *prompt, size_t taille, int last_status, const char *cwd) {
+void construire_prompt(char *prompt, size_t taille, int last_status, const char *cwd)
+{
     char truncated_cwd[31];
     const char *status_color = last_status == 0 ? ANSI_GREEN : ANSI_RED;
     const char *dir_color = ANSI_BLUE;
 
     // Déterminer le statut à afficher
     char status[10];
-    if (last_status ==6. ) {  // a changer quand on fera les signaux    
-         snprintf(status, sizeof(status), "SIG");
-       
+    if (last_status == 6.)
+    { // a changer quand on fera les signaux
+        snprintf(status, sizeof(status), "SIG");
     }
-    else{
-         snprintf(status, sizeof(status), "%d", last_status);
+    else
+    {
+        snprintf(status, sizeof(status), "%d", last_status);
     }
-     int visible_path_limit = 30 - (int)(strlen(status) + 4);
+    int visible_path_limit = 30 - (int)(strlen(status) + 4);
 
     // Tronquer le répertoire si nécessaire
     tronquer_repertoire(cwd, truncated_cwd, visible_path_limit); // Limiter le répertoire à 30 - taille fixe restante
 
     // Construire le prompt
-    snprintf(prompt, taille, "%s[%s]%s%s%s$ ", 
-             status_color, status, 
-             dir_color, truncated_cwd, 
+    snprintf(prompt, taille, "%s[%s]%s%s%s$ ",
+             status_color, status,
+             dir_color, truncated_cwd,
              ANSI_RESET);
 }
 
-
-
 char **parse_command(char *command, size_t *taille)
 {
-    
+
     int buffer_size = BUFFER_SIZE;
     int index = 0;
     char **tokens = malloc(buffer_size * sizeof(char *));
@@ -319,7 +369,6 @@ char **parse_command(char *command, size_t *taille)
     {
         printf("Erreur d'allocation initiale\n");
         exit(EXIT_FAILURE);
-        
     }
 
     token = strtok(command, " ");
@@ -345,29 +394,24 @@ char **parse_command(char *command, size_t *taille)
     }
 
     tokens[index] = NULL;
-    *taille = index;    
+    *taille = index;
 
     return tokens;
 }
 
-
-
-
-
 int main()
 {
-    char prompt[1080]; // Taille suffisante pour le prompt
-    char cwd[1024]; 
+    char prompt[1080]; 
+    char cwd[1024];
     char *commande;
     int result = 0;
     size_t taille = 0;
-    
 
-    // result = my_for("-l -s ../*", "ls");
 
     while (1)
     {
-        if (getcwd(cwd, sizeof(cwd)) == NULL) {
+        if (getcwd(cwd, sizeof(cwd)) == NULL)
+        {
             perror("getcwd() error");
             break;
         }
@@ -375,30 +419,28 @@ int main()
         // Construire le prompt
         construire_prompt(prompt, sizeof(prompt), result, cwd);
 
-        rl_outstream=stderr;
+        rl_outstream = stderr;
         commande = readline(prompt);
-        
+
         if (commande == NULL)
         {
-            printf("commandevide\n");
-            free(commande);
-            clear_history();
-            exit_shell(result);
-           
+  
+            exit_shell(result,NULL);
         }
 
         if (*commande != '\0') // Ajout à l'historique si commande non vide
         {
             add_history(commande);
         }
-        if (*commande == '\0') { // Commande vide
-         free(commande);
+        if (*commande == '\0')
+        { // Commande vide
+            free(commande);
             continue;
         }
 
         char **argumentstest = parse_command(commande, &taille);
         char *token = strtok(commande, " ");
-     
+
         char *arguments = strtok(NULL, "");
 
         if (strcmp(argumentstest[0], "pwd") == 0)
@@ -411,16 +453,14 @@ int main()
         }
         else if (strcmp(argumentstest[0], "exit") == 0)
         {
+            
+            exit_shell(result,argumentstest);
 
-            free(argumentstest);
-            free(commande);
-            clear_history();
-            exit_shell(result);
         }
         else if (strcmp(argumentstest[0], "ftype") == 0)
         {
 
-            result = ftype(argumentstest);
+            result = ftype(argumentstest,taille);
         }
         else if (strcmp(argumentstest[0], "for") == 0)
         {
@@ -428,16 +468,13 @@ int main()
         }
         else
         {
-            result=commande_externebis(argumentstest);
-
+            result = commande_externebis(argumentstest);
         }
 
         free(argumentstest);
-        
+
         free(commande);
-        
     }
-  
 
     return 0;
 }
