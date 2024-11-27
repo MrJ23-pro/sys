@@ -1,32 +1,33 @@
-.PHONY: all clean distclean
+# ** Nom du projet **
+NAME = fsh
 
+# ** Compilateur et options **
 CC = gcc
-CFLAGS = -g -Wall -Wextra -std=c17 #-fsanitize=address
+CFLAGS = 
+LDFLAGS = -lreadline
 
-EXEC = test
-MODULES = bytes nstring shell-interaction parray util process run-program sigchld job-update
+# ** Nom de l'exécutable et source **
+SRC = fsh.c
+EXEC = $(NAME)
 
-all: bin/$(EXEC) bin/readline-version-at-least
+# ** Règle par défaut (compilation, lien et exécution) **
+all: $(EXEC)
+	./$(EXEC)
 
-obj:
-	mkdir obj
+# ** Compilation de l'exécutable directement à partir du fichier source **
+$(EXEC): $(SRC)
+	$(CC) $(CFLAGS) $(SRC) -o $(EXEC) $(LDFLAGS)
 
-bin:
-	mkdir bin
-
-obj/%.o : src/%.c | obj
-	$(CC) -c $(CFLAGS) -I include $< -o $@
-
-bin/$(EXEC): obj/$(EXEC).o $(addprefix obj/,$(MODULES:=.o)) | bin
-	$(CC) $(CFLAGS) -o $@ $^
-
-bin/readline-version-at-least: src/readline-version-at-least.c |
-	$(CC) $(CFLAGS) -o $@ $^ -lreadline
-
+# ** Nettoyage de l'exécutable **
 clean:
-	rm -rf obj
+	rm -f $(EXEC)
 
-distclean: clean
-	rm -rf bin
-	rm -rf readline-*
-	rm -rf bash-*
+# ** Recompilation complète **
+re: clean all
+
+# ** Exécution du programme **
+run: $(EXEC)
+	./$(EXEC)
+
+# ** Règles spéciales **
+.PHONY: all clean re run
