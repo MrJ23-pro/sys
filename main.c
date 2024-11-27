@@ -13,7 +13,6 @@ int main() {
     char *commande;
     int result = 0;
 
-    // Exemple : boucle initiale avec une commande "my_for" par défaut
     result = my_for(".", "ls");
 
     while (1) {
