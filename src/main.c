@@ -51,38 +51,7 @@ int main()
         }
 
         char **argumentstest = parse_command(commande, &taille);
-        char *token = strtok(commande, " ");
-
-        char *arguments = strtok(NULL, "");
-
-        if (strcmp(argumentstest[0], "pwd") == 0)
-        {
-            result = mon_pwd();
-        }
-        else if (strcmp(argumentstest[0], "cd") == 0)
-        {
-            result = mon_cd(argumentstest);
-        }
-        else if (strcmp(argumentstest[0], "exit") == 0)
-        {
-            
-            exit_shell(result,argumentstest);
-
-        }
-        else if (strcmp(argumentstest[0], "ftype") == 0)
-        {
-
-            result = ftype(argumentstest,taille);
-        }
-        else if (strcmp(argumentstest[0], "for") == 0)
-        {
-            result = my_for(argumentstest, taille);
-        }
-        else
-        {
-            result = commande_externe(argumentstest);
-        }
-
+       result = execute_command(argumentstest, taille);
         free(argumentstest);
 
         free(commande);

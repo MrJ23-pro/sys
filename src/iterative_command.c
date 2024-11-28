@@ -7,9 +7,16 @@
 #include <limits.h>
 #include "external_command.h"
 #include "internal_command.h"
-int my_for(char **arguments, size_t taille)
-{
-    if (taille < 8)
+
+
+
+
+
+
+
+int verif_arguments(char **arguments,size_t taille){
+
+       if (taille < 8)
     {
         printf("Erreur : arguments insuffisants\n");
         return 1;
@@ -20,7 +27,11 @@ int my_for(char **arguments, size_t taille)
         printf("Erreur : syntaxe invalide\n");
         return 1;
     }
+    return 0;
+}
 
+
+char **recuperation_option (char **arguments,size_t taille){
     char **tableau = malloc(BUFFER_SIZE * sizeof(char *));
     if (tableau == NULL)
     {
@@ -35,7 +46,51 @@ int my_for(char **arguments, size_t taille)
     {
         tableau[j++] = arguments[i];
     }
+    return tableau;
 
+
+}
+
+    
+
+
+
+
+
+
+int my_for(char **arguments, size_t taille)
+{
+      if (taille < 8)
+    {
+        printf("Erreur : arguments insuffisants\n");
+        return 1;
+    }
+
+    if (strcmp(arguments[2], "in") != 0 || strcmp(arguments[4], "{") != 0 || strcmp(arguments[taille - 1], "}") != 0)
+    {
+        printf("Erreur : syntaxe invalide\n");
+        return 1;
+    }
+    
+
+       char **tableau = malloc(BUFFER_SIZE * sizeof(char *));
+    if (tableau == NULL)
+    {
+        printf("Erreur d'allocation mémoire pour tableau\n");
+        return 1;
+    }
+
+    tableau[0] = arguments[5];
+    int j = 1;
+
+    for (size_t i = 6; i < taille - 2; i++)
+    {
+        tableau[j++] = arguments[i];
+    }
+    
+
+
+    
     DIR *dirp = opendir(arguments[3]);
     if (dirp == NULL)
     {
@@ -53,7 +108,7 @@ int my_for(char **arguments, size_t taille)
         {
             if (snprintf(path, sizeof(path), "%s/%s", arguments[3], entry->d_name) >= PATH_MAX)
             {
-                fprintf(stderr, "Chemin trop long : %s/%s\n", arguments[3], entry->d_name);
+                perror("Chemin trop long");
                 continue;
             }
 
