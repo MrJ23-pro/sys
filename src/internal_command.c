@@ -13,6 +13,13 @@
 #include <readline/history.h>
 #include "internal_command.h"
 
+
+
+
+
+//Fichier qui regroupe les implémentations des commandes internes 
+
+
 // Fonction qui permet d'afficher le contenu du répertoire courant
 int mon_pwd()
 {
