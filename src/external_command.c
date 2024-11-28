@@ -6,7 +6,6 @@
 #include "external_command.h"
 #include "internal_command.h"
 
-
 int commande_externe(char **ref)
 {
     pid_t pid = fork();
@@ -18,10 +17,10 @@ int commande_externe(char **ref)
 
     if (pid == 0)
     {
-       
+
         execvp(ref[0], ref);
         perror("execvp");
-        exit_shell(EXIT_FAILURE,ref); 
+        exit_shell(EXIT_FAILURE, ref);
     }
     else
     {
@@ -31,11 +30,9 @@ int commande_externe(char **ref)
         if (WIFEXITED(status))
         {
             int return_code = WEXITSTATUS(status);
-          
-    
+
             return return_code;
         }
-      
     }
     return 1;
 }

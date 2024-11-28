@@ -10,15 +10,13 @@
 #include "internal_command.h"
 #include "shell.h"
 
-
 int main()
 {
-    char prompt[1080]; 
+    char prompt[1080];
     char cwd[1024];
     char *commande;
     int result = 0;
     size_t taille = 0;
-
 
     while (1)
     {
@@ -28,7 +26,6 @@ int main()
             break;
         }
 
-        
         construire_prompt(prompt, sizeof(prompt), result, cwd);
 
         rl_outstream = stderr;
@@ -36,22 +33,22 @@ int main()
 
         if (commande == NULL)
         {
-  
-            exit_shell(result,NULL);
+
+            exit_shell(result, NULL);
         }
 
-        if (*commande != '\0') 
+        if (*commande != '\0')
         {
             add_history(commande);
         }
         if (*commande == '\0')
-        { 
+        {
             free(commande);
             continue;
         }
 
         char **argumentstest = parse_command(commande, &taille);
-       result = execute_command(argumentstest, taille);
+        result = execute_command(argumentstest, taille);
         free(argumentstest);
 
         free(commande);

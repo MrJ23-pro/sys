@@ -13,9 +13,6 @@
 #include <readline/history.h>
 #include "internal_command.h"
 
-
-
-
 int mon_pwd()
 {
     char path[PATH_MAX];
@@ -40,18 +37,17 @@ int mon_pwd()
 
     return 0;
 }
-void exit_shell(int result,char **arguments )
+void exit_shell(int result, char **arguments)
 {
-    int exit_value = result; 
+    int exit_value = result;
 
-    
     if (arguments != NULL && arguments[1] != NULL)
     {
         char *endptr;
         long value = strtol(arguments[1], &endptr, 10);
-        if (*endptr == '\0') 
+        if (*endptr == '\0')
         {
-            exit_value = (int)value; 
+            exit_value = (int)value;
         }
         else
         {
@@ -59,19 +55,19 @@ void exit_shell(int result,char **arguments )
         }
     }
 
-  
     if (arguments != NULL)
     {
         free(arguments);
     }
 
-    clear_history(); 
+    clear_history();
     exit(exit_value);
 }
 
-int ftype(char **ref,size_t taille)
+int ftype(char **ref, size_t taille)
 {
-    if (taille>2){
+    if (taille > 2)
+    {
         printf("Trop d'arguments\n");
         return 1;
     }
@@ -89,87 +85,99 @@ int ftype(char **ref,size_t taille)
 
     if (S_ISREG(st.st_mode))
     {
-        if (write(STDOUT_FILENO, "regular file\n", 13)<0){
+        if (write(STDOUT_FILENO, "regular file\n", 13) < 0)
+        {
             return 1;
         }
     }
     else if (S_ISDIR(st.st_mode))
     {
-        if(write(STDOUT_FILENO, "directory\n", 10)<0){
+        if (write(STDOUT_FILENO, "directory\n", 10) < 0)
+        {
             return 1;
         }
-      
     }
     else if (S_ISLNK(st.st_mode))
     {
-       if ( write(STDOUT_FILENO, "symbolic link\n", 14)<0){
-        return 1;
-       }
+        if (write(STDOUT_FILENO, "symbolic link\n", 14) < 0)
+        {
+            return 1;
+        }
     }
     else if (S_ISFIFO(st.st_mode))
     {
-        if (write(STDOUT_FILENO, "named pipe\n", 11)<0){
-        return 1;}
+        if (write(STDOUT_FILENO, "named pipe\n", 11) < 0)
+        {
+            return 1;
+        }
     }
     else
     {
-       if ( write(STDOUT_FILENO, "other\n", 6)<0){
-        return 1;
+        if (write(STDOUT_FILENO, "other\n", 6) < 0)
+        {
+            return 1;
         }
     }
     return 0;
 }
 
-int mon_cd(char **arguments) {
-    char cwd[PATH_MAX]; 
+int mon_cd(char **arguments)
+{
+    char cwd[PATH_MAX];
 
-    if (getcwd(cwd, sizeof(cwd)) == NULL) {
+    if (getcwd(cwd, sizeof(cwd)) == NULL)
+    {
         perror("getcwd");
         return 1;
     }
 
-    if (arguments[1] == NULL) {
+    if (arguments[1] == NULL)
+    {
         char *home = getenv("HOME");
-        if (home == NULL) {
+        if (home == NULL)
+        {
             return 1;
         }
 
-        
         setenv("OLDPWD", cwd, 1);
 
-        if (chdir(home) < 0) {
+        if (chdir(home) < 0)
+        {
             perror("chdir");
             return 1;
         }
         return 0;
     }
 
-    if (strcmp(arguments[1], "-") == 0) {
+    if (strcmp(arguments[1], "-") == 0)
+    {
         char *oldpwd = getenv("OLDPWD");
-        if (oldpwd == NULL) {
+        if (oldpwd == NULL)
+        {
             return 1;
         }
 
-        if (chdir(oldpwd) < 0) {
+        if (chdir(oldpwd) < 0)
+        {
             perror("chdir");
             return 1;
         }
 
-        
         setenv("OLDPWD", cwd, 1);
         return 0;
     }
 
-    
     struct stat st;
-    if (stat(arguments[1], &st) != 0 || !S_ISDIR(st.st_mode)) {
+    if (stat(arguments[1], &st) != 0 || !S_ISDIR(st.st_mode))
+    {
         perror("stat");
         return 1;
     }
 
     setenv("OLDPWD", cwd, 1);
 
-    if (chdir(arguments[1]) < 0) {
+    if (chdir(arguments[1]) < 0)
+    {
         perror("chdir");
         return 1;
     }

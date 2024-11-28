@@ -7,94 +7,63 @@
 #include <limits.h>
 #include "external_command.h"
 #include "internal_command.h"
+#include "shell.h"
 
+int verif_arguments(char **arguments, size_t taille)
+{
 
-
-
-
-
-
-int verif_arguments(char **arguments,size_t taille){
-
-       if (taille < 8)
+    if (taille < 8)
     {
-        printf("Erreur : arguments insuffisants\n");
+        perror("taille");
         return 1;
     }
 
     if (strcmp(arguments[2], "in") != 0 || strcmp(arguments[4], "{") != 0 || strcmp(arguments[taille - 1], "}") != 0)
     {
-        printf("Erreur : syntaxe invalide\n");
+        perror("Arguments");
         return 1;
     }
     return 0;
 }
 
-
-char **recuperation_option (char **arguments,size_t taille){
+char **recuperation_option(char **arguments, size_t taille, size_t *index)
+{
     char **tableau = malloc(BUFFER_SIZE * sizeof(char *));
     if (tableau == NULL)
     {
-        printf("Erreur d'allocation mémoire pour tableau\n");
-        return 1;
+        perror("tableau NULL");
+        return NULL;
     }
 
     tableau[0] = arguments[5];
-    int j = 1;
+    size_t j = 1;
 
     for (size_t i = 6; i < taille - 2; i++)
     {
         tableau[j++] = arguments[i];
     }
+    *index = j;
     return tableau;
-
-
 }
-
-    
-
-
-
-
-
 
 int my_for(char **arguments, size_t taille)
 {
-      if (taille < 8)
+    if (verif_arguments(arguments, taille) != 0)
     {
-        printf("Erreur : arguments insuffisants\n");
         return 1;
     }
-
-    if (strcmp(arguments[2], "in") != 0 || strcmp(arguments[4], "{") != 0 || strcmp(arguments[taille - 1], "}") != 0)
-    {
-        printf("Erreur : syntaxe invalide\n");
-        return 1;
-    }
-    
-
-       char **tableau = malloc(BUFFER_SIZE * sizeof(char *));
+    size_t j=0;
+char **tableau=recuperation_option(arguments,taille,&j);
     if (tableau == NULL)
     {
-        printf("Erreur d'allocation mémoire pour tableau\n");
+        perror("tableau NULL");
         return 1;
     }
 
-    tableau[0] = arguments[5];
-    int j = 1;
-
-    for (size_t i = 6; i < taille - 2; i++)
-    {
-        tableau[j++] = arguments[i];
-    }
-    
-
-
-    
     DIR *dirp = opendir(arguments[3]);
     if (dirp == NULL)
     {
-        printf("Erreur lors de l'ouverture du répertoire\n");
+        perror("Erreur lors de l'ouverture du répertoire\n");
         free(tableau);
         return 1;
     }
@@ -115,44 +84,20 @@ int my_for(char **arguments, size_t taille)
             char *dynamic_path = strdup(path);
             if (dynamic_path == NULL)
             {
-                printf("Erreur d'allocation mémoire pour chemin\n");
+                perror("Erreur d'allocation mémoire pour chemin\n");
                 continue;
             }
 
             tableau[j] = dynamic_path;
-
-            if ((strcmp(tableau[0], "cd")==0)){
-                if (mon_cd(tableau) != 0)
-                {
-    
-                    printf("Erreur lors de l'exécution de la commande pour : %s\n", dynamic_path);
-                }
-            }
-            else if ((strcmp(tableau[0], "pwd")==0)){
-                
-                if (mon_pwd() != 0)
-                {
-                    printf("Erreur lors de l'exécution de la commande pour : %s\n", dynamic_path);
-                }
-            }
-           
-            else if ((strcmp(tableau[0], "ftype")==0)){
-            
-                ftype(tableau,j);
-                
-            }
-            else  {
-             if (commande_externe(tableau) == 1)
+            int result = execute_command(tableau, j);
+            if (result != 0)
             {
-                printf("Erreur lors de l'exécution de la commande pour : %s\n", dynamic_path);
+                perror("Erreur lors de l'exécution de la commande\n");
             }
-
             free(dynamic_path);
         }
-            }
     }
 
-   
     free(tableau);
     closedir(dirp);
 
