@@ -35,11 +35,7 @@ int commande_externe(char **ref)
     
             return return_code;
         }
-        else
-        {
-  
-       
-            return 1;
-        }
+      
     }
+    return 1;
 }

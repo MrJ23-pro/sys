@@ -1,33 +1,50 @@
 # ** Nom du projet **
 NAME = fsh
 
+# ** Répertoires **
+SRC_DIR = src
+INC_DIR = include
+BIN_DIR = bin
+
 # ** Compilateur et options **
 CC = gcc
-CFLAGS = 
+CFLAGS = -I$(INC_DIR)  # Inclure les headers dans include/
 LDFLAGS = -lreadline
 
-# ** Nom de l'exécutable et source **
-SRCS = main.c internal_command.c iterative_command.c external_command.c shell.c
-OBJS = $(SRCS:.c=.o)
-HEADERS = internal_command.h iterative_command.h external_command.h shell.h
+# ** Fichiers sources, objets et en-têtes **
+SRCS = $(SRC_DIR)/main.c \
+       $(SRC_DIR)/internal_command.c \
+       $(SRC_DIR)/iterative_command.c \
+       $(SRC_DIR)/external_command.c \
+       $(SRC_DIR)/shell.c
+
+OBJS = $(patsubst $(SRC_DIR)/%.c, $(BIN_DIR)/%.o, $(SRCS))
+HEADERS = $(INC_DIR)/internal_command.h \
+          $(INC_DIR)/iterative_command.h \
+          $(INC_DIR)/external_command.h \
+          $(INC_DIR)/shell.h
+
 # ** Nom de l'exécutable **
 EXEC = $(NAME)
 
 # ** Règle par défaut (compilation, lien et exécution) **
 all: $(EXEC)
-	./$(EXEC)
 
-# ** Compilation de l'exécutable à partir des fichiers objets **
+# ** Création de l'exécutable **
 $(EXEC): $(OBJS)
 	$(CC) $(OBJS) -o $(EXEC) $(LDFLAGS)
 
-# ** Compilation des fichiers objets à partir des sources **
-%.o: %.c $(HEADERS)
+# ** Compilation des fichiers objets dans bin/ **
+$(BIN_DIR)/%.o: $(SRC_DIR)/%.c $(HEADERS) | $(BIN_DIR)
 	$(CC) $(CFLAGS) -c $< -o $@
+
+# ** Création du répertoire bin/ s'il n'existe pas **
+$(BIN_DIR):
+	mkdir -p $(BIN_DIR)
 
 # ** Nettoyage des fichiers objets **
 clean:
-	rm -f $(OBJS)
+	rm -rf $(BIN_DIR)
 
 # ** Nettoyage complet : objets + exécutable **
 fclean: clean
