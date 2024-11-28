@@ -1,7 +1,15 @@
-Membre du groupe :
-    
-- MrJ23-pro
-    
-- Coéquipier 1
-    
-- Coéquipier 2
+# AUTHORS
+
+Voici la liste des contributeurs au projet, 
+## Contributeurs 
+
+- **MrJ23-pro**  
+ 
+
+- **Coéquipier 1**  
+
+
+- **Coéquipier 2**
+ 
+
+---
