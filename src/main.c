@@ -18,6 +18,8 @@ int main()
     int result = 0;
     size_t taille = 0;
 
+    Redirection redir;
+
 //Boucle infinie pour le prompt
     while (1)
     {
