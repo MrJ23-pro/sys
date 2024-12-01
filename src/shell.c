@@ -48,8 +48,6 @@ AllCommands get_command_type(const char *command)
         return EXTERNE;
     }
 }
-static int result = 0;  // Variable pour stocker le resultat de la commande
-
 // Fonction qui applique les redirections
 void apply_redirection(Redirection *redir) {
     int fd;
@@ -95,17 +93,16 @@ void apply_redirection(Redirection *redir) {
 
 
 
-// Fonction pour executer la commande
 int execute_command(char **arguments, size_t taille) 
 {
-    if (taille == 0 || arguments[0] == NULL) //Si il n'y a pas de commande->Erreur
+    if (taille == 0 || arguments[0] == NULL) // Si il n'y a pas de commande, on retourne une erreur
     {
         printf("Erreur : aucune commande spécifiée.\n");
         return 1;
     }
 
-    AllCommands cmd_type = get_command_type(arguments[0]); // Sinon ecuperer le type de la commande
-   
+    AllCommands cmd_type = get_command_type(arguments[0]); // On récupère le type de la commande
+
     Redirection redir;  // Structure pour les redirections
     redir.input_file = NULL;
     redir.output_file = NULL;
@@ -115,21 +112,22 @@ int execute_command(char **arguments, size_t taille)
     redir.overwrite_output = 0;
     redir.overwrite_error = 0;
 
+    // Analyse des arguments et des redirections
     char **clean_arguments = parse_command(arguments[0], &taille, &redir);
 
-
+    // Appliquer les redirections si elles sont présentes
     if (redir.input_file || redir.output_file || redir.error_file) {
-    apply_redirection(&redir);  
+        apply_redirection(&redir);  
+    }
 
-
-
-
-    //Switch pour executer la bonne commande 
+    // Variable pour stocker le résultat de la commande
     int result = 0;
+
+    // Switch pour exécuter la bonne commande
     switch (cmd_type)
     {
     case CD:
-        result = mon_cd(clean_arguments,taille);
+        result = mon_cd(clean_arguments, taille);
         break;
     case PWD:
         result = mon_pwd();
@@ -149,9 +147,10 @@ int execute_command(char **arguments, size_t taille)
         break;
     }
 
-    return result; // Retourner le resultat de la commande
+    return result; // Retourner le résultat de la commande
 }
-}
+
+
 
 // Fonction pour tronquer un repertoire
 void tronquer_repertoire(const char *cwd, char *output, size_t max_len)
