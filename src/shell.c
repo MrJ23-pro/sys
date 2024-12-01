@@ -59,28 +59,47 @@ int execute_command(char **arguments, size_t taille)
     }
 
     AllCommands cmd_type = get_command_type(arguments[0]); // Sinon ecuperer le type de la commande
+   
+    Redirection redir;  // Structure pour les redirections
+    redir.input_file = NULL;
+    redir.output_file = NULL;
+    redir.error_file = NULL;
+    redir.append_output = 0;
+    redir.append_error = 0;
+    redir.overwrite_output = 0;
+    redir.overwrite_error = 0;
+
+    char **clean_arguments = parse_command(arguments[0], &taille, &redir);
+
+
+    if (redir.input_file || redir.output_file || redir.error_file) {
+    apply_redirection(&redir);  
+
+
+
 
     //Switch pour executer la bonne commande 
+    int result = 0;
     switch (cmd_type)
     {
     case CD:
-        result = mon_cd(arguments,taille);
+        result = mon_cd(clean_arguments,taille);
         break;
     case PWD:
         result = mon_pwd();
         break;
     case FTYPE:
-        result = ftype(arguments, taille);
+        result = ftype(clean_arguments, taille);
         break;
     case FOR:
-        result = my_for(arguments, taille);
+        result = my_for(clean_arguments, taille);
         break;
     case EXIT:
-        exit_shell(result, arguments);
+        exit_shell(result, clean_arguments);
         break;
     case EXTERNE:
     default:
-        result = commande_externe(arguments);
+        result = commande_externe(clean_arguments);
         break;
     }
 
