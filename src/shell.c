@@ -9,6 +9,7 @@
 #include <limits.h> //pour PATH_MAX
 #include <errno.h>
 #include <libgen.h>
+#include <fcntl.h> // pour flags
 #include <readline/readline.h>
 #include <readline/history.h>
 #include "shell.h"
@@ -48,6 +49,51 @@ AllCommands get_command_type(const char *command)
     }
 }
 static int result = 0;  // Variable pour stocker le resultat de la commande
+
+// Fonction qui applique les redirections
+void apply_redirection(Redirection *redir) {
+    int fd;
+
+    // Redirection d'entrée standard (stdin)
+    if (redir->input_file) {
+        fd = open(redir->input_file, O_RDONLY);  // Ouvrir fichier en mode lecture
+        if (fd < 0) {
+            perror("Erreur ouverture entrée");
+            exit(EXIT_FAILURE);  // Si ouverture échoue erreur
+        }
+        dup2(fd, STDIN_FILENO);  // Remplacer stdin par fichier
+        close(fd); 
+    }
+
+    // Redirection de la sortie standard (stdout)
+    if (redir->output_file) {
+        int flags = O_WRONLY | O_CREAT | (redir->append_output ? O_APPEND : O_TRUNC);
+        if (redir->overwrite_output) {
+            flags |= O_TRUNC;  // Force écrasement si >|  utilisé
+        }
+        fd = open(redir->output_file, flags, 0644);  // Ouvrir/créer le fichier en mode écriture
+        if (fd < 0) {
+            perror("Erreur ouverture sortie");
+            exit(EXIT_FAILURE);  // Si ouverture échoue erreur
+        }
+        dup2(fd, STDOUT_FILENO);  // Remplacer stdout par fichier
+        close(fd); 
+    }
+
+    // Redirection de la sortie d'erreur (stderr)
+    if (redir->error_file) {
+        int flags = O_WRONLY | O_CREAT | (redir->append_error ? O_APPEND : O_TRUNC);
+        fd = open(redir->error_file, flags, 0644);  // Ouvrir/créer le fichier d'erreur
+        if (fd < 0) {
+            perror("Erreur ouverture erreur");
+            exit(EXIT_FAILURE);  // Si ouverture échoue erreur
+        }
+        dup2(fd, STDERR_FILENO);  // Remplacer stderr par fichier d'erreur
+        close(fd); 
+    }
+}
+
+
 
 // Fonction pour executer la commande
 int execute_command(char **arguments, size_t taille) 
@@ -104,6 +150,7 @@ int execute_command(char **arguments, size_t taille)
     }
 
     return result; // Retourner le resultat de la commande
+}
 }
 
 // Fonction pour tronquer un repertoire
@@ -244,5 +291,6 @@ char **parse_command(char *command, size_t *taille, Redirection *redir) {
     tokens[index] = NULL; // Terminer le tableau des tokens
     *taille = index;      // Mettre à jour la taille du tableau
 
-    return tokens; // Retourner le tableau des tokens (commande sans redirections)
+ 
+   return tokens; // Retourner le tableau des tokens (commande sans redirections)
 }
