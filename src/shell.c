@@ -15,6 +15,8 @@
 #include "external_command.h"
 #include "internal_command.h"
 #include "iterative_command.h"
+#include "redirection.h"
+
 
 
 // Fonction pour recuperer le type de la commande 
@@ -127,42 +129,101 @@ void construire_prompt(char *prompt, size_t taille, int last_status, const char 
 }
 
 // Fonction pour parser une commande
-char **parse_command(char *command, size_t *taille)
-{
+char **parse_command(char *command, size_t *taille, Redirection *redir) {
+    int buffer_size = BUFFER_SIZE;
+    int index = 0;
+    char **tokens = malloc(buffer_size * sizeof(char *));
+    char *token;
 
-    int buffer_size = BUFFER_SIZE; // Taille du buffer
-    int index = 0; 
-    char *token; 
-    char **tokens = malloc(buffer_size * sizeof(char *)); // Allocation de la memoire pour les tokens
-    if (!tokens) // Si l'allocation a échoué
-    {
-        printf("Erreur d'allocation initiale\n");
-        exit_shell(EXIT_FAILURE,NULL);
+    // Initialisation de la structure Redirection
+    redir->input_file = NULL;
+    redir->output_file = NULL;
+    redir->error_file = NULL;
+    redir->append_output = 0;
+    redir->overwrite_output = 0;
+    redir->append_error = 0;
+    redir->overwrite_error = 0;
+
+    if (!tokens) {
+        fprintf(stderr, "Erreur d'allocation mémoire\n");
+        exit(EXIT_FAILURE);
     }
 
-    token = strtok(command, " "); // On découpe la commande en tokens
-    while (token != NULL) // Tant qu'il y a des tokens
-    {
-        tokens[index++] = token; // On les stocke dans le tableau de tokens
-
-        if (index >= buffer_size) // Si on a atteint la taille du buffer
-        {
-            buffer_size *= 2; // On double la taille du buffer
-            char **temp = realloc(tokens, buffer_size * sizeof(char *)); // On réaloue la mémoire
-            if (!temp) // Si la réallocation a échoué
-            {
-                free(tokens); // On libère la mémoire
-                printf("Erreur de réallocation\n"); // On affiche un message d'erreur
-                exit_shell(EXIT_FAILURE,NULL); // On quitte le programme
+    token = strtok(command, " ");
+    while (token != NULL) {
+        if (strcmp(token, "<") == 0) {
+            token = strtok(NULL, " ");
+            if (token) {
+                redir->input_file = token;
+            } else {
+                fprintf(stderr, "Erreur : fichier manquant après '<'\n");
+                break;
             }
-            tokens = temp; // On met à jour le tableau de tokens
+        } else if (strcmp(token, ">") == 0) {
+            token = strtok(NULL, " ");
+            if (token) {
+                redir->output_file = token;
+            } else {
+                fprintf(stderr, "Erreur : fichier manquant après '>'\n");
+                break;
+            }
+        } else if (strcmp(token, ">>") == 0) {
+            token = strtok(NULL, " ");
+            if (token) {
+                redir->output_file = token;
+                redir->append_output = 1;
+            } else {
+                fprintf(stderr, "Erreur : fichier manquant après '>>'\n");
+                break;
+            }
+        } else if (strcmp(token, ">|") == 0) {
+            token = strtok(NULL, " ");
+            if (token) {
+                redir->output_file = token;
+                redir->overwrite_output = 1;
+            } else {
+                fprintf(stderr, "Erreur : fichier manquant après '>|'\n");
+                break;
+            }
+        } else if (strcmp(token, "2>") == 0) {
+            token = strtok(NULL, " ");
+            if (token) {
+                redir->error_file = token;
+            } else {
+                fprintf(stderr, "Erreur : fichier manquant après '2>'\n");
+                break;
+            }
+        } else if (strcmp(token, "2>>") == 0) {
+            token = strtok(NULL, " ");
+            if (token) {
+                redir->error_file = token;
+                redir->append_error = 1;
+            } else {
+                fprintf(stderr, "Erreur : fichier manquant après '2>>'\n");
+                break;
+            }
+        } else {
+            // Si ce n'est pas une redirection, c'est une commande ou un argument
+            tokens[index++] = token;
         }
 
-        token = strtok(NULL, " "); // On passe au token suivant
+        // Réallocation si le tableau des tokens est plein
+        if (index >= buffer_size) {
+            buffer_size *= 2;
+            char **temp = realloc(tokens, buffer_size * sizeof(char *));
+            if (!temp) {
+                free(tokens);
+                fprintf(stderr, "Erreur de réallocation mémoire\n");
+                exit(EXIT_FAILURE);
+            }
+            tokens = temp;
+        }
+
+        token = strtok(NULL, " ");
     }
 
-    tokens[index] = NULL; // On met NULL à la fin du tableau de tokens
-    *taille = index; // On met à jour la taille du tableau de tokens
+    tokens[index] = NULL; // Terminer le tableau des tokens
+    *taille = index;      // Mettre à jour la taille du tableau
 
-    return tokens; // On retourne le tableau de tokens
+    return tokens; // Retourner le tableau des tokens (commande sans redirections)
 }
