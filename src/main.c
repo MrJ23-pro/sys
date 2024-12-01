@@ -48,7 +48,7 @@ int main()
             continue;
         }
 
-        char **argumentstest = parse_command(commande, &taille); //On parse la commande
+        char **argumentstest = parse_command(commande, &taille,&redir); //On parse la commande
         result = execute_command(argumentstest, taille); //On execute la commande
         free(argumentstest); //On libère la mémoire
 
