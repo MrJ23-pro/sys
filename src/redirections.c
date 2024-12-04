@@ -138,10 +138,16 @@ int all_redirection(char *symb, char *file)
             }
             else
             {
-                flags = O_CREAT | O_WRONLY | O_TRUNC;
+                flags = O_CREAT | O_WRONLY | O_EXCL;
                 sortie = STDOUT_FILENO;
             }
+
             fd = open(file, flags, 0644);
+            if (fd < 0 && errno == EEXIST)
+            {
+                perror("open");
+                return 1;
+            }
             break;
         case '2':
             if (symb[1] == '>')

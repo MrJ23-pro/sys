@@ -15,6 +15,7 @@
 #include "external_command.h"
 #include "internal_command.h"
 #include "iterative_command.h"
+#include "redirection.h"
 
 
 // Fonction pour recuperer le type de la commande 
@@ -149,7 +150,7 @@ char **parse_command(char *command, size_t *taille)
             token = strtok(NULL, " ");
             if (token != NULL) {
          
-                if (all_redirection(symb, token) <0) {
+                if (all_redirection(symb, token) ==-1) {
                     free(tokens);
                     exit_shell(EXIT_FAILURE,NULL);
                 }

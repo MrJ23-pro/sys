@@ -47,10 +47,18 @@ int main()
             free(commande); //On libère la mémoire
             continue;
         }
+        int old_out=dup(1); //On duplique la sortie standard
+        int old_err=dup(2); //On duplique la sortie d'erreur
 
         char **argumentstest = parse_command(commande, &taille); //On parse la commande
         result = execute_command(argumentstest, taille); //On execute la commande
         free(argumentstest); //On libère la mémoire
+
+        dup2(old_out,1); //On redirige la sortie standard
+        dup2(old_err,2); //On redirige la sortie d'erreur
+
+        close(old_out); //On ferme la sortie standard
+        close(old_err); //On ferme la sortie d'erreur
 
         free(commande); //On libère la mémoire
     }
