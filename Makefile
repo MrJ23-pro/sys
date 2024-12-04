@@ -16,12 +16,14 @@ SRCS = $(SRC_DIR)/main.c \
        $(SRC_DIR)/internal_command.c \
        $(SRC_DIR)/iterative_command.c \
        $(SRC_DIR)/external_command.c \
+       $(SRC_DIR)/redirections.c \
        $(SRC_DIR)/shell.c
 
 OBJS = $(patsubst $(SRC_DIR)/%.c, $(BIN_DIR)/%.o, $(SRCS))
 HEADERS = $(INC_DIR)/internal_command.h \
           $(INC_DIR)/iterative_command.h \
           $(INC_DIR)/external_command.h \
+          $(INC_DIR)/redirections.h \
           $(INC_DIR)/shell.h
 
 # ** Nom de l'exécutable **

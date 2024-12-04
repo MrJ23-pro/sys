@@ -143,7 +143,24 @@ char **parse_command(char *command, size_t *taille)
     token = strtok(command, " "); // On découpe la commande en tokens
     while (token != NULL) // Tant qu'il y a des tokens
     {
-        tokens[index++] = token; // On les stocke dans le tableau de tokens
+        
+         if (strcmp(token, "<") == 0 || strcmp(token, ">") == 0 || strcmp(token, ">>") == 0 || strcmp(token, "2>") == 0 || strcmp(token, "2>>") == 0) {
+            char *symb = token;
+            token = strtok(NULL, " ");
+            if (token != NULL) {
+         
+                if (all_redirection(symb, token) <0) {
+                    free(tokens);
+                    exit_shell(EXIT_FAILURE,NULL);
+                }
+            } else {
+                printf("Erreur: fichier de redirection manquant pour l'opérateur %s\n", symb);
+                free(tokens);
+                exit_shell(EXIT_FAILURE,NULL);
+            }
+        } else {
+            tokens[index++] = token; // On les stocke dans le tableau de tokens
+        }
 
         if (index >= buffer_size) // Si on a atteint la taille du buffer
         {
