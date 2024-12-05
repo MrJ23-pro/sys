@@ -11,4 +11,7 @@ typedef struct {
     int overwrite_error; // 1 si écrasement sortie erreur
 } Redirection;
 
+int apply_redirection(Redirection *redir);
+
+
 #endif

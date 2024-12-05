@@ -9,52 +9,83 @@
 #include "iterative_command.h"
 #include "internal_command.h"
 #include "shell.h"
+#include "redirection.h"
 
 int main()
 {
-    char prompt[1080]; //Initialise le prompt
-    char cwd[1024]; //Initialise le cwd
-    char *commande; //Initialise la commande
+    char prompt[1080]; // Initialise le prompt
+    char cwd[1024];    // Initialise le cwd
+    char *commande;    // Initialise la commande
     int result = 0;
     size_t taille = 0;
 
-    Redirection redir;
-
-//Boucle infinie pour le prompt
     while (1)
     {
-        if (getcwd(cwd, sizeof(cwd)) == NULL)  //Récupere chemin du dossier courant et on le met dans cwd -> si erreur on break
+        // Récupère le chemin du répertoire courant
+        if (getcwd(cwd, sizeof(cwd)) == NULL)
         {
             perror("getcwd() error");
             break;
         }
 
-        construire_prompt(prompt, sizeof(prompt), result, cwd); //Construit le prompt
+        // Construit le prompt
+        construire_prompt(prompt, sizeof(prompt), result, cwd);
 
-        rl_outstream = stderr; //On redirige les erreurs vers stderr
-        commande = readline(prompt); //On lit la commande
+        rl_outstream = stderr; // Redirige les erreurs vers stderr
+        commande = readline(prompt); // Lit la commande
 
-        if (commande == NULL) //Si commande est vide(Ctrl D) on sort du shell
+        if (commande == NULL) // Si commande est vide (Ctrl+D)
         {
-
-            exit_shell(result, NULL); 
+            exit_shell(result, NULL);
         }
 
-        if (*commande != '\0') //Si commande n'est pas vide on l'ajoute à l'historique
+        if (*commande != '\0')
         {
-            add_history(commande); //Ajoute la commande à l'historique
+            add_history(commande); // Ajoute la commande à l'historique
         }
-        if (*commande == '\0')  //Si commande est vide on continue
+
+        // Initialise la structure Redirection
+        Redirection redir = {0};
+
+        // Parse la commande pour séparer les arguments et redirections
+        char **arguments = parse_command(commande, &taille, &redir);
+        if (arguments == NULL)
         {
-            free(commande); //On libère la mémoire
+            printf("Erreur dans le parsing de la commande.\n");
+            free(commande);
             continue;
         }
 
-        char **argumentstest = parse_command(commande, &taille,&redir); //On parse la commande
-        result = execute_command(argumentstest, taille); //On execute la commande
-        free(argumentstest); //On libère la mémoire
+        // Applique les redirections si nécessaires
+        if (redir.input_file || redir.output_file || redir.error_file)
+        {
+            if (apply_redirection(&redir) != 0)
+            {
+                printf("Erreur lors de l'application des redirections.\n");
+                free(arguments);
+                free(commande);
+                continue;
+            }
+        }
 
-        free(commande); //On libère la mémoire
+        // Exécute la commande
+        result = execute_command(arguments, taille);
+
+        // Libération de la mémoire
+        for (size_t i = 0; i < taille; i++)
+        {
+            free(arguments[i]);
+        }
+        free(arguments);
+        free(commande);
+
+        // Libère les noms de fichiers de redirection
+        if (redir.input_file)
+            free(redir.input_file);
+        if (redir.output_file)
+            free(redir.output_file);
+        if (redir.error_file)
+            free(redir.error_file);
     }
 
     return 0;

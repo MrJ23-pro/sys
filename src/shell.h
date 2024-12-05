@@ -33,7 +33,7 @@ int execute_command(char **arguments, size_t taille); // Fonction qui exécute l
 void tronquer_repertoire(const char *cwd, char *output, size_t max_len); // Fonction qui tronque le chemin du répertoire courant
 void construire_prompt(char *prompt, size_t taille, int last_status, const char *cwd); // Fonction qui construit le prompt
 char **parse_command(char *command, size_t *taille, Redirection *redir);
-void apply_redirection(Redirection *redir);
+int apply_redirection(Redirection *redir);
 
 
 

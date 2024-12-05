@@ -49,13 +49,8 @@ AllCommands get_command_type(const char *command)
     }
 }
 // Fonction qui applique les redirections
-#include <fcntl.h>
-#include <unistd.h>
-#include <stdio.h>
-#include "redirection.h"
 
 int apply_redirection(Redirection *redir) {
-    // Redirection de l'entrée standard (<)
     if (redir->input_file != NULL) {
         int fd_in = open(redir->input_file, O_RDONLY);
         if (fd_in < 0) {
@@ -70,17 +65,13 @@ int apply_redirection(Redirection *redir) {
         close(fd_in);
     }
 
-    // Redirection de la sortie standard (>, >>)
     if (redir->output_file != NULL) {
-        printf("Redirection de sortie vers : %s\n", redir->output_file);
-
         int fd_out;
         if (redir->append_output) {
             fd_out = open(redir->output_file, O_WRONLY | O_CREAT | O_APPEND, 0644);
-        } else if (redir->overwrite_output) {
+        } else {
             fd_out = open(redir->output_file, O_WRONLY | O_CREAT | O_TRUNC, 0644);
         }
-
         if (fd_out < 0) {
             perror("Erreur lors de l'ouverture du fichier pour la redirection de sortie");
             return -1;
@@ -93,15 +84,13 @@ int apply_redirection(Redirection *redir) {
         close(fd_out);
     }
 
-    // Redirection de la sortie d'erreur (2>, 2>>)
     if (redir->error_file != NULL) {
         int fd_err;
         if (redir->append_error) {
             fd_err = open(redir->error_file, O_WRONLY | O_CREAT | O_APPEND, 0644);
-        } else if (redir->overwrite_error) {
+        } else {
             fd_err = open(redir->error_file, O_WRONLY | O_CREAT | O_TRUNC, 0644);
         }
-
         if (fd_err < 0) {
             perror("Erreur lors de l'ouverture du fichier pour la redirection d'erreur");
             return -1;
@@ -116,7 +105,6 @@ int apply_redirection(Redirection *redir) {
 
     return 0; // Succès
 }
-
 
 
 
