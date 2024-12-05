@@ -49,47 +49,72 @@ AllCommands get_command_type(const char *command)
     }
 }
 // Fonction qui applique les redirections
-void apply_redirection(Redirection *redir) {
-    int fd;
+#include <fcntl.h>
+#include <unistd.h>
+#include <stdio.h>
+#include "redirection.h"
 
-    // Redirection d'entrée standard (stdin)
-    if (redir->input_file) {
-        fd = open(redir->input_file, O_RDONLY);  // Ouvrir fichier en mode lecture
-        if (fd < 0) {
-            perror("Erreur ouverture entrée");
-            exit(EXIT_FAILURE);  // Si ouverture échoue erreur
+int apply_redirection(Redirection *redir) {
+    // Redirection de l'entrée standard (<)
+    if (redir->input_file != NULL) {
+        int fd_in = open(redir->input_file, O_RDONLY);
+        if (fd_in < 0) {
+            perror("Erreur lors de l'ouverture du fichier pour la redirection d'entrée");
+            return -1;
         }
-        dup2(fd, STDIN_FILENO);  // Remplacer stdin par fichier
-        close(fd); 
+        if (dup2(fd_in, STDIN_FILENO) < 0) {
+            perror("Erreur lors de la redirection de l'entrée");
+            close(fd_in);
+            return -1;
+        }
+        close(fd_in);
     }
 
-    // Redirection de la sortie standard (stdout)
-    if (redir->output_file) {
-        int flags = O_WRONLY | O_CREAT | (redir->append_output ? O_APPEND : O_TRUNC);
-        if (redir->overwrite_output) {
-            flags |= O_TRUNC;  // Force écrasement si >|  utilisé
+    // Redirection de la sortie standard (>, >>)
+    if (redir->output_file != NULL) {
+        int fd_out;
+        if (redir->append_output) {
+            fd_out = open(redir->output_file, O_WRONLY | O_CREAT | O_APPEND, 0644);
+        } else if (redir->overwrite_output) {
+            fd_out = open(redir->output_file, O_WRONLY | O_CREAT | O_TRUNC, 0644);
         }
-        fd = open(redir->output_file, flags, 0644);  // Ouvrir/créer le fichier en mode écriture
-        if (fd < 0) {
-            perror("Erreur ouverture sortie");
-            exit(EXIT_FAILURE);  // Si ouverture échoue erreur
+
+        if (fd_out < 0) {
+            perror("Erreur lors de l'ouverture du fichier pour la redirection de sortie");
+            return -1;
         }
-        dup2(fd, STDOUT_FILENO);  // Remplacer stdout par fichier
-        close(fd); 
+        if (dup2(fd_out, STDOUT_FILENO) < 0) {
+            perror("Erreur lors de la redirection de la sortie");
+            close(fd_out);
+            return -1;
+        }
+        close(fd_out);
     }
 
-    // Redirection de la sortie d'erreur (stderr)
-    if (redir->error_file) {
-        int flags = O_WRONLY | O_CREAT | (redir->append_error ? O_APPEND : O_TRUNC);
-        fd = open(redir->error_file, flags, 0644);  // Ouvrir/créer le fichier d'erreur
-        if (fd < 0) {
-            perror("Erreur ouverture erreur");
-            exit(EXIT_FAILURE);  // Si ouverture échoue erreur
+    // Redirection de la sortie d'erreur (2>, 2>>)
+    if (redir->error_file != NULL) {
+        int fd_err;
+        if (redir->append_error) {
+            fd_err = open(redir->error_file, O_WRONLY | O_CREAT | O_APPEND, 0644);
+        } else if (redir->overwrite_error) {
+            fd_err = open(redir->error_file, O_WRONLY | O_CREAT | O_TRUNC, 0644);
         }
-        dup2(fd, STDERR_FILENO);  // Remplacer stderr par fichier d'erreur
-        close(fd); 
+
+        if (fd_err < 0) {
+            perror("Erreur lors de l'ouverture du fichier pour la redirection d'erreur");
+            return -1;
+        }
+        if (dup2(fd_err, STDERR_FILENO) < 0) {
+            perror("Erreur lors de la redirection de l'erreur");
+            close(fd_err);
+            return -1;
+        }
+        close(fd_err);
     }
+
+    return 0; // Succès
 }
+
 
 
 
