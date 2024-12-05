@@ -72,6 +72,8 @@ int apply_redirection(Redirection *redir) {
 
     // Redirection de la sortie standard (>, >>)
     if (redir->output_file != NULL) {
+        printf("Redirection de sortie vers : %s\n", redir->output_file);
+
         int fd_out;
         if (redir->append_output) {
             fd_out = open(redir->output_file, O_WRONLY | O_CREAT | O_APPEND, 0644);
@@ -142,7 +144,12 @@ int execute_command(char **arguments, size_t taille)
 
     // Appliquer les redirections si elles sont présentes
     if (redir.input_file || redir.output_file || redir.error_file) {
-        apply_redirection(&redir);  
+        if (apply_redirection(&redir) != 0) {
+        printf("Erreur lors de l'application des redirections.\n");
+        free(arguments);
+        free(commande);
+        continue;
+    }
     }
 
     // Variable pour stocker le résultat de la commande
