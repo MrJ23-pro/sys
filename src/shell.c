@@ -108,67 +108,42 @@ int apply_redirection(Redirection *redir) {
 
 
 
-int execute_command(char **arguments, size_t taille) 
-{
-    if (taille == 0 || arguments[0] == NULL) // Si il n'y a pas de commande, on retourne une erreur
-    {
+int execute_command(char **arguments, size_t taille) {
+    if (taille == 0 || arguments[0] == NULL) {
         printf("Erreur : aucune commande spécifiée.\n");
         return 1;
     }
 
-    AllCommands cmd_type = get_command_type(arguments[0]); // On récupère le type de la commande
-
-    Redirection redir;  // Structure pour les redirections
-    redir.input_file = NULL;
-    redir.output_file = NULL;
-    redir.error_file = NULL;
-    redir.append_output = 0;
-    redir.append_error = 0;
-    redir.overwrite_output = 0;
-    redir.overwrite_error = 0;
-
-    // Analyse des arguments et des redirections
-    char **clean_arguments = parse_command(arguments[0], &taille, &redir);
-
-    // Appliquer les redirections si elles sont présentes
-    if (redir.input_file || redir.output_file || redir.error_file) {
-        if (apply_redirection(&redir) != 0) {
-        printf("Erreur lors de l'application des redirections.\n");
-        free(arguments);
-        free(commande);
-        continue;
-    }
-    }
-
-    // Variable pour stocker le résultat de la commande
+    AllCommands cmd_type = get_command_type(arguments[0]); // Récupérer le type de commande
     int result = 0;
 
-    // Switch pour exécuter la bonne commande
-    switch (cmd_type)
-    {
-    case CD:
-        result = mon_cd(clean_arguments, taille);
-        break;
-    case PWD:
-        result = mon_pwd();
-        break;
-    case FTYPE:
-        result = ftype(clean_arguments, taille);
-        break;
-    case FOR:
-        result = my_for(clean_arguments, taille);
-        break;
-    case EXIT:
-        exit_shell(result, clean_arguments);
-        break;
-    case EXTERNE:
-    default:
-        result = commande_externe(clean_arguments);
-        break;
+    // Gestion des commandes internes et externes
+    switch (cmd_type) {
+        case CD:
+            result = mon_cd(arguments, taille);
+            break;
+        case PWD:
+            result = mon_pwd();
+            break;
+        case FTYPE:
+            result = ftype(arguments, taille);
+            break;
+        case FOR:
+            result = my_for(arguments, taille);
+            break;
+        case EXIT:
+            exit_shell(result, arguments); // Termine le shell
+            break;
+        case EXTERNE:
+        default:
+            result = commande_externe(arguments);
+            break;
     }
 
-    return result; // Retourner le résultat de la commande
+    // Pas de "continue" ici. Retourne le résultat directement.
+    return result;
 }
+
 
 
 
