@@ -194,102 +194,101 @@ void construire_prompt(char *prompt, size_t taille, int last_status, const char 
 }
 
 // Fonction pour parser une commande
+
 char **parse_command(char *command, size_t *taille, Redirection *redir) {
-    int buffer_size = BUFFER_SIZE;
-    int index = 0;
+    int buffer_size = BUFFER_SIZE; // Taille initiale du tableau de tokens
+    int index = 0; // Position actuelle dans le tableau de tokens
     char **tokens = malloc(buffer_size * sizeof(char *));
     char *token;
 
-    // Initialisation de la structure Redirection
+    if (!tokens) {
+        printf("Erreur d'allocation initiale\n");
+        return NULL;
+    }
+
+    // Initialiser la structure Redirection
     redir->input_file = NULL;
     redir->output_file = NULL;
     redir->error_file = NULL;
     redir->append_output = 0;
-    redir->overwrite_output = 0;
     redir->append_error = 0;
-    redir->overwrite_error = 0;
-
-    if (!tokens) {
-        fprintf(stderr, "Erreur d'allocation mémoire\n");
-        exit(EXIT_FAILURE);
-    }
 
     token = strtok(command, " ");
     while (token != NULL) {
+        // Gérer les redirections
         if (strcmp(token, "<") == 0) {
+            // Redirection d'entrée
             token = strtok(NULL, " ");
-            if (token) {
-                redir->input_file = token;
+            if (token != NULL) {
+                redir->input_file = strdup(token);
             } else {
-                fprintf(stderr, "Erreur : fichier manquant après '<'\n");
-                break;
+                printf("Erreur : Aucun fichier spécifié après '<'.\n");
+                free(tokens);
+                return NULL;
             }
         } else if (strcmp(token, ">") == 0) {
+            // Redirection de sortie avec écrasement
             token = strtok(NULL, " ");
-            if (token) {
-                redir->output_file = token;
-            } else {
-                fprintf(stderr, "Erreur : fichier manquant après '>'\n");
-                break;
-            }
-        } else if (strcmp(token, ">>") == 0) {
-            token = strtok(NULL, " ");
-            if (token) {
-                redir->output_file = token;
-                redir->append_output = 1;
-            } else {
-                fprintf(stderr, "Erreur : fichier manquant après '>>'\n");
-                break;
-            }
-        } else if (strcmp(token, ">|") == 0) {
-            token = strtok(NULL, " ");
-            if (token) {
-                redir->output_file = token;
+            if (token != NULL) {
+                redir->output_file = strdup(token);
                 redir->overwrite_output = 1;
             } else {
-                fprintf(stderr, "Erreur : fichier manquant après '>|'\n");
-                break;
+                printf("Erreur : Aucun fichier spécifié après '>'.\n");
+                free(tokens);
+                return NULL;
+            }
+        } else if (strcmp(token, ">>") == 0) {
+            // Redirection de sortie en ajout
+            token = strtok(NULL, " ");
+            if (token != NULL) {
+                redir->output_file = strdup(token);
+                redir->append_output = 1;
+            } else {
+                printf("Erreur : Aucun fichier spécifié après '>>'.\n");
+                free(tokens);
+                return NULL;
             }
         } else if (strcmp(token, "2>") == 0) {
+            // Redirection de la sortie erreur avec écrasement
             token = strtok(NULL, " ");
-            if (token) {
-                redir->error_file = token;
+            if (token != NULL) {
+                redir->error_file = strdup(token);
+                redir->overwrite_error = 1;
             } else {
-                fprintf(stderr, "Erreur : fichier manquant après '2>'\n");
-                break;
+                printf("Erreur : Aucun fichier spécifié après '2>'.\n");
+                free(tokens);
+                return NULL;
             }
         } else if (strcmp(token, "2>>") == 0) {
+            // Redirection de la sortie erreur en ajout
             token = strtok(NULL, " ");
-            if (token) {
-                redir->error_file = token;
+            if (token != NULL) {
+                redir->error_file = strdup(token);
                 redir->append_error = 1;
             } else {
-                fprintf(stderr, "Erreur : fichier manquant après '2>>'\n");
-                break;
+                printf("Erreur : Aucun fichier spécifié après '2>>'.\n");
+                free(tokens);
+                return NULL;
             }
         } else {
-            // Si ce n'est pas une redirection, c'est une commande ou un argument
-            tokens[index++] = token;
-        }
-
-        // Réallocation si le tableau des tokens est plein
-        if (index >= buffer_size) {
-            buffer_size *= 2;
-            char **temp = realloc(tokens, buffer_size * sizeof(char *));
-            if (!temp) {
-                free(tokens);
-                fprintf(stderr, "Erreur de réallocation mémoire\n");
-                exit(EXIT_FAILURE);
+            // Commande normale ou argument
+            tokens[index++] = strdup(token);
+            if (index >= buffer_size) {
+                buffer_size *= 2;
+                char **temp = realloc(tokens, buffer_size * sizeof(char *));
+                if (!temp) {
+                    printf("Erreur de réallocation\n");
+                    free(tokens);
+                    return NULL;
+                }
+                tokens = temp;
             }
-            tokens = temp;
         }
 
         token = strtok(NULL, " ");
     }
 
-    tokens[index] = NULL; // Terminer le tableau des tokens
-    *taille = index;      // Mettre à jour la taille du tableau
-
- 
-   return tokens; // Retourner le tableau des tokens (commande sans redirections)
+    tokens[index] = NULL; // Terminer la liste des arguments par NULL
+    *taille = index; // Mettre à jour la taille des arguments
+    return tokens;
 }
