@@ -9,58 +9,70 @@
 #include "iterative_command.h"
 #include "internal_command.h"
 #include "shell.h"
+#include "redirection.h"
+#include "pipelines.h"
+
+
 
 int main()
 {
-    char prompt[1080]; //Initialise le prompt
-    char cwd[1024]; //Initialise le cwd
-    char *commande; //Initialise la commande
+    char prompt[1080]; // Initialise le prompt
+    char cwd[1024];    // Initialise le cwd
+    char *commande;    // Initialise la commande
     int result = 0;
     size_t taille = 0;
 
-//Boucle infinie pour le prompt
+    // Boucle infinie pour le prompt
     while (1)
     {
-        if (getcwd(cwd, sizeof(cwd)) == NULL)  //Récupere chemin du dossier courant et on le met dans cwd -> si erreur on break
+        if (getcwd(cwd, sizeof(cwd)) == NULL) // Récupere chemin du dossier courant et on le met dans cwd -> si erreur on break
         {
             perror("getcwd() error");
             break;
         }
 
-        construire_prompt(prompt, sizeof(prompt), result, cwd); //Construit le prompt
+        construire_prompt(prompt, sizeof(prompt), result, cwd); // Construit le prompt
 
-        rl_outstream = stderr; //On redirige les erreurs vers stderr
-        commande = readline(prompt); //On lit la commande
+        rl_outstream = stderr;       // On redirige les erreurs vers stderr
+        commande = readline(prompt); // On lit la commande
 
-        if (commande == NULL) //Si commande est vide(Ctrl D) on sort du shell
+        if (commande == NULL) // Si commande est vide(Ctrl D) on sort du shell
         {
 
-            exit_shell(result, NULL); 
+            exit_shell(result, NULL);
         }
 
-        if (*commande != '\0') //Si commande n'est pas vide on l'ajoute à l'historique
+        if (*commande != '\0') // Si commande n'est pas vide on l'ajoute à l'historique
         {
-            add_history(commande); //Ajoute la commande à l'historique
+            add_history(commande); // Ajoute la commande à l'historique
         }
-        if (*commande == '\0')  //Si commande est vide on continue
+        if (*commande == '\0') // Si commande est vide on continue
         {
-            free(commande); //On libère la mémoire
+            free(commande); // On libère la mémoire
             continue;
         }
-        int old_out=dup(1); //On duplique la sortie standard
-        int old_err=dup(2); //On duplique la sortie d'erreur
+        int old_out = dup(1); // On duplique la sortie standard
+        int old_err = dup(2); // On duplique la sortie d'erreur
 
-        char **argumentstest = parse_command(commande, &taille); //On parse la commande
-        result = execute_command(argumentstest, taille); //On execute la commande
-        free(argumentstest); //On libère la mémoire
+        char **argumentstest = parse_command(commande, &taille); // On parse la commande
+        // On vérifie si la commande contient un pipe ou non
+        if (contains_pipe(argumentstest, taille))
+        {
+            result = execute_pipelines(argumentstest); 
+        }
+        else
+        {
+            result = execute_command(argumentstest, taille);
+        }
+        free(argumentstest); // On libère la mémoire
 
-        dup2(old_out,1); //On redirige la sortie standard
-        dup2(old_err,2); //On redirige la sortie d'erreur
+        dup2(old_out, 1); // On redirige la sortie standard
+        dup2(old_err, 2); // On redirige la sortie d'erreur
 
-        close(old_out); //On ferme la sortie standard
-        close(old_err); //On ferme la sortie d'erreur
+        close(old_out); // On ferme la sortie standard
+        close(old_err); // On ferme la sortie d'erreur
 
-        free(commande); //On libère la mémoire
+        free(commande); // On libère la mémoire
     }
 
     return 0;
