@@ -9,6 +9,12 @@
 #include "internal_command.h"
 #include "shell.h"
 
+// Fonction qui vérifie si une chaîne de caractères se termine par une extension 
+int se_termine_par(const char *str, const char *suffixe) {
+    size_t str_len = strlen(str);
+    size_t suffix_len = strlen(suffixe);
+    return (str_len >= suffix_len) && (strcmp(str + str_len - suffix_len, suffixe) == 0);
+}
 // Vérifie si les arguments sont corrects
 int verif_arguments(char **arguments, size_t taille)
 {
