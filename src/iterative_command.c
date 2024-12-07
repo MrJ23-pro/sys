@@ -71,6 +71,28 @@ char **tableau=recuperation_option(arguments,taille,&j); //On récupère les opt
         return 1;
     }
 
+     // Variables pour les options
+    int inclure_fichiers_caches = 0;  
+    int recursive = 0;              
+    char *filtre_extension = NULL;    
+    int nombre_max_processus = 0;     
+    int processus_actuels = 0;       
+
+    // Parcours des options
+    for (size_t i = 7; i < taille - 2; i++) {
+        if (strcmp(arguments[i], "-A") == 0) {
+            inclure_fichiers_caches = 1;  // Inclure fichiers cachés
+        } else if (strcmp(arguments[i], "-r") == 0) {
+            recursive = 1;  // Parcours récursif des répertoires
+        } else if (strcmp(arguments[i], "-e") == 0) {
+            filtre_extension = arguments[i + 1];  // Récupérer extension
+        } else if (strcmp(arguments[i], "-p") == 0) {
+            nombre_max_processus = atoi(arguments[i + 1]);  // Nombre max de processus
+        }
+    }
+
+        // Ouvrir le répertoire
+
     DIR *dirp = opendir(arguments[3]); //On ouvre le répertoire
     if (dirp == NULL) //Erreur lors de l'ouverture du répertoire
     {
@@ -81,7 +103,7 @@ char **tableau=recuperation_option(arguments,taille,&j); //On récupère les opt
 
     struct dirent *entry; //On crée une structure dirent
     char path[PATH_MAX];
-
+// rajouter la version recursive
     while ((entry = readdir(dirp)) != NULL) //On lit le répertoire
     {
         if (strcmp(entry->d_name, ".") != 0 && strcmp(entry->d_name, "..") != 0) //On vérifie si le nom du fichier est différent de "." et ".."
