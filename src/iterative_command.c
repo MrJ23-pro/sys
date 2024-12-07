@@ -104,6 +104,7 @@ char **tableau=recuperation_option(arguments,taille,&j); //On récupère les opt
     struct dirent *entry; //On crée une structure dirent
     char path[PATH_MAX];
 // rajouter la version recursive
+    if (recursive) {
     while ((entry = readdir(dirp)) != NULL) //On lit le répertoire
     {
         if (strcmp(entry->d_name, ".") != 0 && strcmp(entry->d_name, "..") != 0) //On vérifie si le nom du fichier est différent de "." et ".."
@@ -114,25 +115,60 @@ char **tableau=recuperation_option(arguments,taille,&j); //On récupère les opt
                 continue;
             }
 
-            char *dynamic_path = strdup(path); //On copie le chemin
-            if (dynamic_path == NULL) //Erreur lors de l'allocation mémoire
-            {
-                perror("Erreur d'allocation mémoire pour chemin\n");
+            // Si l'option -r est activée, explore  sous-répertoires
+                struct stat st;
+                if (stat(chemin, &st) == 0 && S_ISDIR(st.st_mode)) {
+                    // Appel récursif pour explore sous-répertoires
+                    char *sous_repertoire[] = {arguments[0], "for", "in", chemin, arguments[4], tableau[0], NULL};
+                    my_for(sous_repertoire, 7);  // Appel récursif pour traiter sous-répertoires
+                }
+            }
+        }
+    } else {
+        // Parcours fichiers répertoire
+        while ((entry = readdir(dirp)) != NULL) {
+            // Ignore fichiers cachés si l'option -A n'est pas activée
+            if (!inclure_fichiers_caches && entry->d_name[0] == '.') {
                 continue;
             }
-
-            tableau[j] = dynamic_path; //On met à jour le tableau
-            int result = execute_command(tableau, j); //On exécute la commande
-            if (result != 0) //Erreur lors de l'exécution de la commande
-            {
-                perror("Erreur lors de l'exécution de la commande\n");
+    }
+     if (filtre_extension && !se_termine_par(entry->d_name, filtre_extension)) {
+                continue;
             }
-            free(dynamic_path); //On libère le chemin
+        // Construire le chemin du fichier
+            if (snprintf(chemin, sizeof(chemin), "%s/%s", arguments[3], entry->d_name) >= PATH_MAX) {
+                perror("Chemin trop long");
+                continue;
+            }
+// Si l'option -p est activée, gérer les processus parallèles
+            if (nombre_max_processus > 0) {
+                if (processus_actuels >= nombre_max_processus) {
+                    waitpid(-1, NULL, 0); // Attente d'un processus fils
+                    processus_actuels--;
+                }
+
+
+                pid_t pid = fork();
+                if (pid == 0) {
+                    // Exécuter la commande pour ce fichier
+                    tableau[j] = chemin; // Modifier tableau pour exécuter la commande sur ce fichier
+                    execute_command(tableau, j);
+                    exit(0);
+                } else {
+                    processus_actuels++;
+                }
+            } else {
+                tableau[j] = chemin; // Ajouter le chemin du fichier au tableau
+                execute_command(tableau, j); // Exécuter la commande pour ce fichier
+            }
         }
+    
+// Attendre que tous les processus parallèles se terminent
+    for (int i = 0; i < processus_actuels; i++) {
+        waitpid(-1, NULL, 0);
     }
 
-    free(tableau); //On libère le tableau
-    closedir(dirp); //On ferme le répertoire
-
+    free(tableau);  // Libération de la mémoire
+    closedir(dirp);  // Fermeture du répertoire
     return 0;
-}
+  }
