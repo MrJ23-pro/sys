@@ -1,12 +1,19 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <unistd.h>
 #include <readline/readline.h>
 #include <readline/history.h>
+
 #include "external_command.h"
+#include "iterative_command.h"
 #include "internal_command.h"
 #include "shell.h"
-#include "iterative_command.h" // Inclure le fichier de la boucle for
+#include "redirection.h"
+#include "pipelines.h"
+
+
+
 
 int main() {
     char prompt[1080]; 

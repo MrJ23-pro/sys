@@ -9,6 +9,8 @@
 #include "external_command.h"
 #include "internal_command.h"
 #include "shell.h"
+#include "pipelines.h"
+#include "redirection.h"
 
 // Fonction qui vérifie si une chaîne de caractères se termine par une extension 
 int se_termine_par(const char *str, const char *suffixe) {
