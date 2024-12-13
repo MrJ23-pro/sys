@@ -14,8 +14,12 @@
 #include "internal_command.h"
 
 // Fonction qui permet d'afficher le contenu du répertoire courant
-int mon_pwd()
+int mon_pwd(size_t taille)
 {
+    if (taille >1){
+        perror("pwd: too many arguments\n"); // Affichage d'un message d'erreur
+        return 1;
+    }
     char path[PATH_MAX];  // Déclaration d'un tableau de char de taille PATH_MAX
 
     if (getcwd(path, sizeof(path)) == NULL) // Si la fonction getcwd renvoie NULL, cela signifie qu'il y a eu une erreur
@@ -42,8 +46,13 @@ int mon_pwd()
     return 0;
 }
 // Fonction qui permet d'afficher le contenu du répertoire courant
-void exit_shell(int result, char **arguments)
+int exit_shell(int result, char **arguments,size_t taille)
 {
+    if (taille > 2) // Si la taille est supérieure à 2
+    {
+        perror("exit: too many arguments\n"); // Affichage d'un message d'erreur
+        return 1;
+    }
     int exit_value = result; // Valeur de retour par défaut
 
     if (arguments != NULL && arguments[1] != NULL) // Si l'argument n'est pas NULL
@@ -54,10 +63,7 @@ void exit_shell(int result, char **arguments)
         {
             exit_value = (int)value; // La valeur de retour est égale à la valeur convertie
         }
-        else
-        {
-            printf("Argument invalide pour 'exit': %s\n", arguments[1]); // Affichage d'un message d'erreur
-        }
+        
     }
 
     if (arguments != NULL) // Si l'argument n'est pas NULL
@@ -74,7 +80,7 @@ int ftype(char **ref, size_t taille)
 {
     if (taille > 2) // Si la taille est supérieure à 2
     {
-        printf("Trop d'arguments\n"); // Affichage d'un message d'erreur
+        perror("ftype: too many arguments\n"); // Affichage d'un message d'erreur
         return 1;
     }
     if (ref[1] == NULL) // Si l'argument est NULL
@@ -143,7 +149,7 @@ int mon_cd(char **arguments,size_t taille)
         return 1;
     }
     if (taille>2){ // Si la taille est supérieure à 2
-        perror("Trop d'arguments"); // Affichage d'un message d'erreur
+        perror("cd: too many arguments"); // Affichage d'un message d'erreur
         return 1;
     }
 

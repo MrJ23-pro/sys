@@ -67,7 +67,7 @@ int execute_command(char **arguments, size_t taille)
         result = mon_cd(arguments,taille);
         break;
     case PWD:
-        result = mon_pwd();
+        result = mon_pwd(taille);
         break;
     case FTYPE:
         result = ftype(arguments, taille);
@@ -76,7 +76,7 @@ int execute_command(char **arguments, size_t taille)
         result = my_for(arguments, taille);
         break;
     case EXIT:
-        exit_shell(result, arguments);
+        result=exit_shell(result, arguments,taille);
         break;
     case EXTERNE:
     default:
@@ -139,7 +139,7 @@ char **parse_command(char *command, size_t *taille)
 
     if (!tokens) {
         printf("Erreur d'allocation initiale\n");
-        exit_shell(EXIT_FAILURE,NULL);
+        exit_shell(EXIT_FAILURE,NULL,0);
     }
     // On découpe la commande en tokens
     token = strtok(command, " ");
@@ -147,15 +147,20 @@ char **parse_command(char *command, size_t *taille)
         if (strcmp(token, "|") == 0) { // Si le token est un pipe
             tokens[index++] = token; // On l'ajoute au tableau de tokens
         }
+        
         else if (strcmp(token, "<") == 0 || strcmp(token, ">") == 0 || 
                  strcmp(token, ">>") == 0 || strcmp(token, "2>") == 0 || 
                  strcmp(token, "2>>") == 0) { // Si le token est une redirection
             char *symb = token; // On stocke le symbole de redirection
             token = strtok(NULL, " "); // On récupère le token suivant
             if (token != NULL) { // Si le token n'est pas NULL
+            if (strcmp(tokens[index - 1], "exit") == 0) { // Si le token précédent est "exit"
+                    free(tokens); // On libère la mémoire
+                    exit_shell(EXIT_SUCCESS, NULL, 1); // On sort du shell avec succès
+                }
                 if (all_redirection(symb, token) == -1) { // On effectue la redirection
                     free(tokens); // On libère la mémoire
-                    exit_shell(EXIT_FAILURE,NULL); // On sort du shell
+                    exit_shell(EXIT_FAILURE,NULL,0); // On sort du shell
                 }
             }
         } else {
@@ -168,7 +173,7 @@ char **parse_command(char *command, size_t *taille)
             if (!temp) { // Si la réallocation a échoué
                 free(tokens); // On libère la mémoire
                 printf("Erreur de réallocation\n");
-                exit_shell(EXIT_FAILURE,NULL); // On sort du shell
+                exit_shell(EXIT_FAILURE,NULL,0); // On sort du shell
             }
             tokens = temp; // On met à jour le tableau de tokens
         }

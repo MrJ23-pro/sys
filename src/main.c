@@ -39,7 +39,7 @@ int main()
         if (commande == NULL) // Si commande est vide(Ctrl D) on sort du shell
         {
 
-            exit_shell(result, NULL);
+            exit_shell(result, NULL,0);
         }
 
         if (*commande != '\0') // Si commande n'est pas vide on l'ajoute à l'historique
