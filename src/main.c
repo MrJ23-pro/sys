@@ -12,6 +12,7 @@
 #include "redirection.h"
 #include "pipelines.h"
 
+extern int val_retour_redirection;
 
 
 int main()
@@ -53,16 +54,28 @@ int main()
         }
         int old_out = dup(1); // On duplique la sortie standard
         int old_err = dup(2); // On duplique la sortie d'erreur
-
+    // printf("0-je rentre dans while\n");
+        val_retour_redirection=0;
         char **argumentstest = parse_command(commande, &taille); // On parse la commande
+   
+    
         // On vérifie si la commande contient un pipe ou non
         if (contains_pipe(argumentstest, taille))
         {
+       
             result = execute_pipelines(argumentstest); 
         }
         else
         {
+       
+            
+            if(val_retour_redirection!=1){
             result = execute_command(argumentstest, taille);
+            }
+            else{
+                result=1;
+            }
+         
         }
         free(argumentstest); // On libère la mémoire
 

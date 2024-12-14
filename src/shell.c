@@ -18,6 +18,7 @@
 #include "redirection.h"
 #include "pipelines.h"
 
+int val_retour_redirection=0;
 
 // Fonction pour recuperer le type de la commande 
 AllCommands get_command_type(const char *command) 
@@ -147,22 +148,30 @@ char **parse_command(char *command, size_t *taille)
         if (strcmp(token, "|") == 0) { // Si le token est un pipe
             tokens[index++] = token; // On l'ajoute au tableau de tokens
         }
-        
         else if (strcmp(token, "<") == 0 || strcmp(token, ">") == 0 || 
                  strcmp(token, ">>") == 0 || strcmp(token, "2>") == 0 || 
-                 strcmp(token, "2>>") == 0) { // Si le token est une redirection
+                 strcmp(token, "2>>") == 0 || strcmp(token, ">|")==0 || strcmp(token, "2>|")==0) { // Si le token est une redirection
+                 
+                   if (index > 0 && strcmp(tokens[index - 1], "exit") == 0) {
+                   // val_retour_redirection=1;
+                   
+                    
+                    
+                free(tokens);
+                 exit_shell(EXIT_SUCCESS, NULL, 0); // Quitte immédiatement
+            }
+
             char *symb = token; // On stocke le symbole de redirection
             token = strtok(NULL, " "); // On récupère le token suivant
+            if (token==NULL){
+                printf("Erreur de syntaxe\n");
+                free(tokens); // On libère la mémoire
+                exit_shell(EXIT_FAILURE,NULL,0); // On sort du shell
+            } else
             if (token != NULL) { // Si le token n'est pas NULL
-            if (strcmp(tokens[index - 1], "exit") == 0) { // Si le token précédent est "exit"
-                    free(tokens); // On libère la mémoire
-                    exit_shell(EXIT_SUCCESS, NULL, 1); // On sort du shell avec succès
-                }
-                if (all_redirection(symb, token) == -1) { // On effectue la redirection
-                    free(tokens); // On libère la mémoire
-                    exit_shell(EXIT_FAILURE,NULL,0); // On sort du shell
-                }
+                val_retour_redirection=all_redirection(symb, token);  // On effectue la redirection    
             }
+    
         } else {
             tokens[index++] = token; // On ajoute le token au tableau de tokens
         }
