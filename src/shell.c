@@ -151,7 +151,6 @@ char **parse_command(char *command, size_t *taille)
         else if (strcmp(token, "<") == 0 || strcmp(token, ">") == 0 || 
                  strcmp(token, ">>") == 0 || strcmp(token, "2>") == 0 || 
                  strcmp(token, "2>>") == 0 || strcmp(token, ">|")==0 || strcmp(token, "2>|")==0) { // Si le token est une redirection
-                 
                    if (index > 0 && strcmp(tokens[index - 1], "exit") == 0) {
                    // val_retour_redirection=1;
                    

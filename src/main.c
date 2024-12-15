@@ -52,6 +52,7 @@ int main()
             free(commande); // On libère la mémoire
             continue;
         }
+        int old_in= dup(0);
         int old_out = dup(1); // On duplique la sortie standard
         int old_err = dup(2); // On duplique la sortie d'erreur
     // printf("0-je rentre dans while\n");
@@ -78,7 +79,7 @@ int main()
          
         }
         free(argumentstest); // On libère la mémoire
-
+        dup2(old_in, 0);
         dup2(old_out, 1); // On redirige la sortie standard
         dup2(old_err, 2); // On redirige la sortie d'erreur
 
