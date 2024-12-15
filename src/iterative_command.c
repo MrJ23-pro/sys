@@ -8,6 +8,8 @@
 #include "external_command.h"
 #include "internal_command.h"
 #include "shell.h"
+#include <sys/stat.h>
+
 
 // Vérifie si les arguments sont corrects
 int verif_arguments(char **arguments, size_t taille)
@@ -29,6 +31,7 @@ int verif_arguments(char **arguments, size_t taille)
 // Récupère les options de la commande
 char **recuperation_option(char **arguments, size_t taille, size_t *index)
 {
+    
     char **tableau = malloc(BUFFER_SIZE * sizeof(char *)); // Allocation mémoire pour le tableau
     if (tableau == NULL)                                   // Erreur d'allocation mémoire
     {
@@ -50,6 +53,7 @@ char **recuperation_option(char **arguments, size_t taille, size_t *index)
 // Fonction qui exécute la commande for
 int my_for(char **arguments, size_t taille)
 {
+    
     if (verif_arguments(arguments, taille) != 0) 
     {
         return 1;
@@ -64,6 +68,7 @@ int my_for(char **arguments, size_t taille)
     }
 
     DIR *dirp = opendir(arguments[3]);
+    
     if (dirp == NULL)
     {
         perror("Erreur lors de l'ouverture du répertoire\n");
@@ -73,17 +78,19 @@ int my_for(char **arguments, size_t taille)
 
     struct dirent *entry;
     char path[PATH_MAX];
-
+   
     while ((entry = readdir(dirp)) != NULL)
     {
         if (strcmp(entry->d_name, ".") != 0 && strcmp(entry->d_name, "..") != 0 && 
-    entry->d_name[0] != '.')
+    entry->d_name[0] != '.' )
         {
             if (snprintf(path, sizeof(path), "%s/%s", arguments[3], entry->d_name) >= PATH_MAX)
             {
                 perror("Chemin trop long");
                 continue;
             }
+             // Vérifier si l'entrée est un répertoire
+       
 
             char *dynamic_path = strdup(path);
             if (dynamic_path == NULL)
@@ -93,28 +100,29 @@ int my_for(char **arguments, size_t taille)
             }
 
             // Traitement des arguments contenant $F
-            for (size_t i = 5; i < taille - 1; i++) {
-                char *arg = arguments[i];
-                char *pos;
-                while ((pos = strstr(arg, "$F")) != NULL) {
-                    char *new_arg = malloc(PATH_MAX);
-                    if (new_arg == NULL) {
-                        perror("Erreur d'allocation mémoire");
-                        free(dynamic_path);
-                        continue;
-                    }
-                    
-                    // Copie la partie avant $F
-                    strncpy(new_arg, arg, pos - arg);
-                    new_arg[pos - arg] = '\0';
-                    // Ajoute le chemin
-                    strcat(new_arg, dynamic_path);
-                    // Ajoute le reste de l'argument après $F
-                    strcat(new_arg, pos + 2);
-                    arg = new_arg;
-                }
-                tableau[i - 5] = strdup(arg);
-            }
+          for (size_t i = 5; i < taille - 1; i++) {
+             char *arg = arguments[i];
+            char *pos;
+    // Chercher un $ suivi de n'importe quel caractère
+            while ((pos = strchr(arg, '$')) != NULL && *(pos + 1) != '\0') {
+            char *new_arg = malloc(PATH_MAX);
+            if (new_arg == NULL) {
+                perror("Erreur d'allocation mémoire");
+                free(dynamic_path);
+                continue;
+         }
+        
+        // Copie la partie avant $
+        strncpy(new_arg, arg, pos - arg);
+        new_arg[pos - arg] = '\0';
+        // Ajoute le chemin
+        strcat(new_arg, dynamic_path);
+        // Ajoute le reste de l'argument après le caractère qui suit $
+        strcat(new_arg, pos + 2);
+        arg = new_arg;
+    }
+    tableau[i - 5] = strdup(arg);
+}
 
             tableau[j + 1] = NULL;
             
@@ -134,6 +142,7 @@ int my_for(char **arguments, size_t taille)
 
     free(tableau);
     closedir(dirp);
-
+    
+    
     return 0;
 }
