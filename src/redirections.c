@@ -6,6 +6,8 @@
 #include <string.h>
 #include "redirection.h"
 #include <errno.h>
+#include "internal_command.h"
+
 
 
 // Fonction qui gère toutes les redirections
@@ -96,9 +98,15 @@ int redirections(char **arguments, size_t taille) {
             strcmp(arguments[i], "2>>") == 0 || strcmp(arguments[i], ">|") == 0 || 
             strcmp(arguments[i], "2>|") == 0)) {
             
+            // Vérifie si c'est une commande exit avec redirection
+            if (i > 0 && strcmp(arguments[i-1], "exit") == 0) {
+                free(arguments);
+                exit_shell(EXIT_SUCCESS, NULL, 0);
+            }
+
             // Vérifie s'il y a un fichier après le symbole de redirection
             if (i + 1 >= taille || arguments[i + 1] == NULL) {
-                perror("Erreur: fichier manquant pour la redirection");
+                fprintf(stderr, "Erreur: fichier manquant pour la redirection\n");
                 return 1;
             }
 

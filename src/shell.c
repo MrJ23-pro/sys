@@ -18,7 +18,7 @@
 #include "redirection.h"
 #include "pipelines.h"
 
-int val_retour_redirection=0;
+
 
 // Fonction pour recuperer le type de la commande 
 AllCommands get_command_type(const char *command) 
@@ -130,68 +130,44 @@ void construire_prompt(char *prompt, size_t taille, int last_status, const char 
 }
 
 // Fonction pour parser une commande
+// Fonction pour parser une commande
 char **parse_command(char *command, size_t *taille)
-{ 
-    // Initialisation des variables
-    int buffer_size = BUFFER_SIZE;
-    int index = 0;
-    char *token;
-    char **tokens = malloc(buffer_size * sizeof(char *));
+{
 
-    if (!tokens) {
-        printf("Erreur d'allocation initiale\n");
+    int buffer_size = BUFFER_SIZE; // Taille du buffer
+    int index = 0; 
+    char *token; 
+    char **tokens = malloc(buffer_size * sizeof(char *)); // Allocation de la memoire pour les tokens
+    if (!tokens) // Si l'allocation a échoué
+    {
+        perror("Erreur d'allocation initiale\n");
         exit_shell(EXIT_FAILURE,NULL,0);
     }
-    // On découpe la commande en tokens
-    token = strtok(command, " ");
-    while (token != NULL) { // Tant que le token n'est pas NULL
-        if (strcmp(token, "|") == 0) { // Si le token est un pipe
-            tokens[index++] = token; // On l'ajoute au tableau de tokens
-        }
-        else if (strcmp(token, "<") == 0 || strcmp(token, ">") == 0 || 
-                 strcmp(token, ">>") == 0 || strcmp(token, "2>") == 0 || 
-                 strcmp(token, "2>>") == 0 || strcmp(token, ">|")==0 || strcmp(token, "2>|")==0) { // Si le token est une redirection
-                 
-                   if (index > 0 && strcmp(tokens[index - 1], "exit") == 0) {
-                   // val_retour_redirection=1;
-                   
-                    
-                    
-                free(tokens);
-                 exit_shell(EXIT_SUCCESS, NULL, 0); // Quitte immédiatement
-            }
 
-            char *symb = token; // On stocke le symbole de redirection
-            token = strtok(NULL, " "); // On récupère le token suivant
-            if (token==NULL){
-                printf("Erreur de syntaxe\n");
-                free(tokens); // On libère la mémoire
-                exit_shell(EXIT_FAILURE,NULL,0); // On sort du shell
-            } else
-            if (token != NULL) { // Si le token n'est pas NULL
-                val_retour_redirection=all_redirection(symb, token);  // On effectue la redirection    
-            }
-    
-        } else {
-            tokens[index++] = token; // On ajoute le token au tableau de tokens
-        }
+    token = strtok(command, " "); // On découpe la commande en tokens
+    while (token != NULL) // Tant qu'il y a des tokens
+    {
+        tokens[index++] = token; // On les stocke dans le tableau de tokens
 
-        if (index >= buffer_size) { // Si l'index est supérieur à la taille du buffer
+        if (index >= buffer_size) // Si on a atteint la taille du buffer
+        {
             buffer_size *= 2; // On double la taille du buffer
-            char **temp = realloc(tokens, buffer_size * sizeof(char *));// On réaloue la mémoire
-            if (!temp) { // Si la réallocation a échoué
+            char **temp = realloc(tokens, buffer_size * sizeof(char *)); // On réaloue la mémoire
+            if (!temp) // Si la réallocation a échoué
+            {
                 free(tokens); // On libère la mémoire
-                printf("Erreur de réallocation\n");
-                exit_shell(EXIT_FAILURE,NULL,0); // On sort du shell
+                perror("Erreur de réallocation\n"); // On affiche un message d'erreur
+                exit_shell(EXIT_FAILURE,NULL,0); // On quitte le programme
             }
             tokens = temp; // On met à jour le tableau de tokens
         }
 
-        token = strtok(NULL, " "); // On récupère le token suivant
+        token = strtok(NULL, " "); // On passe au token suivant
     }
 
-    tokens[index] = NULL; // On termine le tableau de tokens par NULL
+    tokens[index] = NULL; // On met NULL à la fin du tableau de tokens
     *taille = index; // On met à jour la taille du tableau de tokens
+
     return tokens; // On retourne le tableau de tokens
 }
 

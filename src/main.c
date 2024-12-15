@@ -55,7 +55,6 @@ int main()
         int old_out = dup(1); // On duplique la sortie standard
         int old_err = dup(2); // On duplique la sortie d'erreur
     // printf("0-je rentre dans while\n");
-        val_retour_redirection=0;
         char **argumentstest = parse_command(commande, &taille); // On parse la commande
    
     
@@ -69,7 +68,7 @@ int main()
         {
        
             
-            if(val_retour_redirection!=1){
+            if(redirections(argumentstest,taille)!=1){
             result = execute_command(argumentstest, taille);
             }
             else{
