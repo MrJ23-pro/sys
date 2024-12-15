@@ -81,3 +81,41 @@ if (dup2(fd, sortie) < 0) {
 close(fd);
 return 0;
 }
+
+
+int redirections(char **arguments, size_t taille) {
+    if (taille <= 0 || arguments == NULL) {
+        return 1;
+    }
+
+    for (size_t i = 0; i < taille; i++) {
+        // Vérifie si l'argument courant est un symbole de redirection
+        if (arguments[i] != NULL && 
+           (strcmp(arguments[i], "<") == 0 || strcmp(arguments[i], ">") == 0 || 
+            strcmp(arguments[i], ">>") == 0 || strcmp(arguments[i], "2>") == 0 || 
+            strcmp(arguments[i], "2>>") == 0 || strcmp(arguments[i], ">|") == 0 || 
+            strcmp(arguments[i], "2>|") == 0)) {
+            
+            // Vérifie s'il y a un fichier après le symbole de redirection
+            if (i + 1 >= taille || arguments[i + 1] == NULL) {
+                perror("Erreur: fichier manquant pour la redirection");
+                return 1;
+            }
+
+            // Applique la redirection
+            int ret = all_redirection(arguments[i], arguments[i + 1]);
+            if (ret != 0) {
+                return ret;
+            }
+
+            // Supprime le symbole de redirection et le nom du fichier des arguments
+            for (size_t j = i; j < taille - 2; j++) {
+                arguments[j] = arguments[j + 2];
+            }
+            taille -= 2;
+            i--; // Pour ne pas sauter le prochain argument après décalage
+        }
+    }
+
+    return 0;
+}
