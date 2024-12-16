@@ -37,4 +37,8 @@ int contains_pipe(char **args, size_t taille); // Fonction qui vérifie si la co
 
 
 
+<<<<<<< HEAD
 #endif
+=======
+#endif
+>>>>>>> origin/develop

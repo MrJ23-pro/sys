@@ -3,4 +3,8 @@
 
 int execute_pipelines(char **cmd);
 
+<<<<<<< HEAD
 #endif
+=======
+#endif
+>>>>>>> origin/develop

@@ -11,4 +11,8 @@ int error_fout_redirection(char *ferror);
 int error_append_redirection(char *error_append);
 int all_redirection(char *symb, char *file);
 
+<<<<<<< HEAD
 #endif
+=======
+#endif
+>>>>>>> origin/develop
