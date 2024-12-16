@@ -18,10 +18,10 @@
 #include "redirection.h"
 #include "pipelines.h"
 
-int val_retour_redirection=0;
+int val_retour_redirection = 0;
 
-// Fonction pour recuperer le type de la commande 
-AllCommands get_command_type(const char *command) 
+// Fonction pour recuperer le type de la commande
+AllCommands get_command_type(const char *command)
 {
     if (strcmp(command, "cd") == 0) // Si la commande est cd
     {
@@ -48,12 +48,12 @@ AllCommands get_command_type(const char *command)
         return EXTERNE;
     }
 }
-static int result = 0;  // Variable pour stocker le resultat de la commande
+static int result = 0; // Variable pour stocker le resultat de la commande
 
 // Fonction pour executer la commande
-int execute_command(char **arguments, size_t taille) 
+int execute_command(char **arguments, size_t taille)
 {
-    if (taille == 0 || arguments[0] == NULL) //Si il n'y a pas de commande->Erreur
+    if (taille == 0 || arguments[0] == NULL) // Si il n'y a pas de commande->Erreur
     {
         printf("Erreur : aucune commande spécifiée.\n");
         return 1;
@@ -61,11 +61,11 @@ int execute_command(char **arguments, size_t taille)
 
     AllCommands cmd_type = get_command_type(arguments[0]); // Sinon ecuperer le type de la commande
 
-    //Switch pour executer la bonne commande 
+    // Switch pour executer la bonne commande
     switch (cmd_type)
     {
     case CD:
-        result = mon_cd(arguments,taille);
+        result = mon_cd(arguments, taille);
         break;
     case PWD:
         result = mon_pwd(taille);
@@ -77,7 +77,7 @@ int execute_command(char **arguments, size_t taille)
         result = my_for(arguments, taille);
         break;
     case EXIT:
-        result=exit_shell(result, arguments,taille);
+        result = exit_shell(result, arguments, taille);
         break;
     case EXTERNE:
     default:
@@ -106,14 +106,14 @@ void tronquer_repertoire(const char *cwd, char *output, size_t max_len)
 // Fonction pour construire  le prompt
 void construire_prompt(char *prompt, size_t taille, int last_status, const char *cwd)
 {
-    char truncated_cwd[31]; // Initilisation du repertoire tronqué
+    char truncated_cwd[31];                                              // Initilisation du repertoire tronqué
     const char *status_color = last_status == 0 ? ANSI_GREEN : ANSI_RED; // Couleur du status
-    const char *dir_color = ANSI_BLUE; // Couleur du repertoire
+    const char *dir_color = ANSI_BLUE;                                   // Couleur du repertoire
 
     char status[10];
     if (last_status == 6.)
     {
-        snprintf(status, sizeof(status), "SIG"); //On stocke le status
+        snprintf(status, sizeof(status), "SIG"); // On stocke le status
     }
     else
     {
@@ -131,57 +131,65 @@ void construire_prompt(char *prompt, size_t taille, int last_status, const char 
 
 // Fonction pour parser une commande
 char **parse_command(char *command, size_t *taille)
-{ 
+{
     // Initialisation des variables
     int buffer_size = BUFFER_SIZE;
     int index = 0;
     char *token;
     char **tokens = malloc(buffer_size * sizeof(char *));
 
-    if (!tokens) {
+    if (!tokens)
+    {
         printf("Erreur d'allocation initiale\n");
-        exit_shell(EXIT_FAILURE,NULL,0);
+        exit_shell(EXIT_FAILURE, NULL, 0);
     }
     // On découpe la commande en tokens
     token = strtok(command, " ");
-    while (token != NULL) { // Tant que le token n'est pas NULL
-        if (strcmp(token, "|") == 0) { // Si le token est un pipe
+    while (token != NULL)
+    { // Tant que le token n'est pas NULL
+        if (strcmp(token, "|") == 0)
+        {                            // Si le token est un pipe
             tokens[index++] = token; // On l'ajoute au tableau de tokens
         }
-        else if (strcmp(token, "<") == 0 || strcmp(token, ">") == 0 || 
-                 strcmp(token, ">>") == 0 || strcmp(token, "2>") == 0 || 
-                 strcmp(token, "2>>") == 0 || strcmp(token, ">|")==0 || strcmp(token, "2>|")==0) { // Si le token est une redirection
-                   if (index > 0 && strcmp(tokens[index - 1], "exit") == 0) {
-                   // val_retour_redirection=1;
-                   
-                    
-                    
+        else if (strcmp(token, "<") == 0 || strcmp(token, ">") == 0 ||
+                 strcmp(token, ">>") == 0 || strcmp(token, "2>") == 0 ||
+                 strcmp(token, "2>>") == 0 || strcmp(token, ">|") == 0 || strcmp(token, "2>|") == 0)
+        { // Si le token est une redirection
+            if (index > 0 && strcmp(tokens[index - 1], "exit") == 0)
+            {
+                // val_retour_redirection=1;
+
                 free(tokens);
-                 exit_shell(EXIT_SUCCESS, NULL, 0); // Quitte immédiatement
+                exit_shell(EXIT_SUCCESS, NULL, 0); // Quitte immédiatement
             }
 
-            char *symb = token; // On stocke le symbole de redirection
+            char *symb = token;        // On stocke le symbole de redirection
             token = strtok(NULL, " "); // On récupère le token suivant
-            if (token==NULL){
+            if (token == NULL)
+            {
                 printf("Erreur de syntaxe\n");
-                free(tokens); // On libère la mémoire
-                exit_shell(EXIT_FAILURE,NULL,0); // On sort du shell
-            } else
-            if (token != NULL) { // Si le token n'est pas NULL
-                val_retour_redirection=all_redirection(symb, token);  // On effectue la redirection    
+                free(tokens);                      // On libère la mémoire
+                exit_shell(EXIT_FAILURE, NULL, 0); // On sort du shell
             }
-    
-        } else {
+            else if (token != NULL)
+            {                                                          // Si le token n'est pas NULL
+                val_retour_redirection = all_redirection(symb, token); // On effectue la redirection
+            }
+        }
+        else
+        {
             tokens[index++] = token; // On ajoute le token au tableau de tokens
         }
 
-        if (index >= buffer_size) { // Si l'index est supérieur à la taille du buffer
-            buffer_size *= 2; // On double la taille du buffer
-            char **temp = realloc(tokens, buffer_size * sizeof(char *));// On réaloue la mémoire
-            if (!temp) { // Si la réallocation a échoué
+        if (index >= buffer_size)
+        {                                                                // Si l'index est supérieur à la taille du buffer
+            buffer_size *= 2;                                            // On double la taille du buffer
+            char **temp = realloc(tokens, buffer_size * sizeof(char *)); // On réaloue la mémoire
+            if (!temp)
+            {                 // Si la réallocation a échoué
                 free(tokens); // On libère la mémoire
                 printf("Erreur de réallocation\n");
-                exit_shell(EXIT_FAILURE,NULL,0); // On sort du shell
+                exit_shell(EXIT_FAILURE, NULL, 0); // On sort du shell
             }
             tokens = temp; // On met à jour le tableau de tokens
         }
@@ -190,8 +198,8 @@ char **parse_command(char *command, size_t *taille)
     }
 
     tokens[index] = NULL; // On termine le tableau de tokens par NULL
-    *taille = index; // On met à jour la taille du tableau de tokens
-    return tokens; // On retourne le tableau de tokens
+    *taille = index;      // On met à jour la taille du tableau de tokens
+    return tokens;        // On retourne le tableau de tokens
 }
 
 // Fonction pour vérifier si la commande contient un pipe
@@ -199,7 +207,19 @@ int contains_pipe(char **args, size_t taille)
 {
     for (size_t i = 0; i < taille; i++) // On parcourt les arguments
     {
-        if (strcmp(args[i], "|") == 0)//Si on trouve un pipe on retourne 1
+        if (strcmp(args[i], "|") == 0) // Si on trouve un pipe on retourne 1
+        {
+            return 1;
+        }
+    }
+    return 0;
+}
+
+int contains_pointVirgule(char **args, size_t taille)
+{
+    for (size_t i = 0; i < taille; i++) // On parcourt les arguments
+    {
+        if (strcmp(args[i], ";") == 0) // Si on trouve un point virgule on retourne 1
         {
             return 1;
         }

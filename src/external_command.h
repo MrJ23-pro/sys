@@ -5,5 +5,4 @@
 
 int commande_externe(char **ref); // Fonction qui exécute une commande externe
 
-
 #endif

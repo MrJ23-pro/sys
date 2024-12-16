@@ -11,9 +11,9 @@
 #include "shell.h"
 #include "redirection.h"
 #include "pipelines.h"
+#include "commande_struct.h"
 
 extern int val_retour_redirection;
-
 
 int main()
 {
@@ -40,7 +40,7 @@ int main()
         if (commande == NULL) // Si commande est vide(Ctrl D) on sort du shell
         {
 
-            exit_shell(result, NULL,0);
+            exit_shell(result, NULL, 0);
         }
 
         if (*commande != '\0') // Si commande n'est pas vide on l'ajoute à l'historique
@@ -52,31 +52,35 @@ int main()
             free(commande); // On libère la mémoire
             continue;
         }
-        int old_in= dup(0);
+        int old_in = dup(0);
         int old_out = dup(1); // On duplique la sortie standard
         int old_err = dup(2); // On duplique la sortie d'erreur
-    // printf("0-je rentre dans while\n");
-        val_retour_redirection=0;
+                              // printf("0-je rentre dans while\n");
+        val_retour_redirection = 0;
         char **argumentstest = parse_command(commande, &taille); // On parse la commande
-   
-    
-        // On vérifie si la commande contient un pipe ou non
-        if (contains_pipe(argumentstest, taille))
+
+        if (contains_pointVirgule(argumentstest, taille) == 2)
         {
-       
-            result = execute_pipelines(argumentstest); 
+            result = execute_sequence(argumentstest);
+        }
+
+        // On vérifie si la commande contient un pipe ou non
+        else if (contains_pipe(argumentstest, taille))
+        {
+
+            result = execute_pipelines(argumentstest);
         }
         else
         {
-       
-            
-            if(val_retour_redirection!=1){
-            result = execute_command(argumentstest, taille);
+
+            if (val_retour_redirection != 1)
+            {
+                result = execute_command(argumentstest, taille);
             }
-            else{
-                result=1;
+            else
+            {
+                result = 1;
             }
-         
         }
         free(argumentstest); // On libère la mémoire
         dup2(old_in, 0);
