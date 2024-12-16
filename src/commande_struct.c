@@ -14,33 +14,93 @@ int execute_sequence(char **cmd)
 
     while (cmd[current_cmd] != NULL)
     {
-        // Construire la commande actuelle
-        char *args[BUFFER_SIZE];
-        int arg_index = 0;
-
-        // Extraire les arguments jusqu'au prochain ';' ou la fin
-        while (cmd[current_cmd] != NULL && strcmp(cmd[current_cmd], ";") != 0)
+        // Si la commande est un 'for', traiter tout le bloc jusqu'à '}'
+        if (strcmp(cmd[current_cmd], "for") == 0)
         {
-            args[arg_index++] = cmd[current_cmd++];
+            // Construire la commande complète pour 'for'
+            char *args[BUFFER_SIZE];
+            int arg_index = 0;
+            int brace_count = 0;
+
+            do
+            {
+                args[arg_index++] = cmd[current_cmd];
+
+                // Compter les accolades ouvrantes et fermantes
+                if (strcmp(cmd[current_cmd], "{") == 0)
+                {
+                    brace_count++;
+                }
+                else if (strcmp(cmd[current_cmd], "}") == 0)
+                {
+                    brace_count--;
+                }
+
+                current_cmd++;
+
+                // Détection des erreurs : manque d'accolades ouvrantes ou fermantes
+                if (brace_count < 0)
+                {
+                    fprintf(stderr, "Erreur : accolade fermante '}' sans accolade ouvrante '{'.\n");
+                    return -1;
+                }
+
+            } while (cmd[current_cmd] != NULL && (brace_count > 0 || strcmp(cmd[current_cmd], "}") != 0));
+
+            // Vérifier si l'accolade fermante est manquante
+            if (brace_count != 0)
+            {
+                fprintf(stderr, "Erreur : accolades non équilibrées dans la commande 'for'.\n");
+                return -1;
+            }
+
+            // Terminer les arguments par NULL
+            args[arg_index] = NULL;
+
+            // DEBUG : Afficher tous les arguments capturés
+            // for (size_t k = 0; args[k] != NULL; k++)
+            // {
+            //     printf("args[%zu] = %s\n", k, args[k]);
+            // }
+
+            // Appeler la fonction execute_command pour exécuter le bloc complet
+            int result = execute_command(args, arg_index);
+
+            // Gérer les erreurs éventuelles
+            if (result != 0)
+            {
+                fprintf(stderr, "Erreur lors de l'exécution du bloc 'for' avec le code %d\n", result);
+            }
         }
-
-        // Terminer la commande par NULL pour compatibilité avec execute_command
-        args[arg_index] = NULL;
-
-        // Passer au prochain argument après ';'
-        if (cmd[current_cmd] != NULL && strcmp(cmd[current_cmd], ";") == 0)
+        else
         {
-            current_cmd++;
-        }
+            // Construire la commande actuelle jusqu'au prochain ';'
+            char *args[BUFFER_SIZE];
+            int arg_index = 0;
 
-        // Appeler la fonction execute_command pour gérer la commande
-        int result = execute_command(args, arg_index);
+            while (cmd[current_cmd] != NULL && strcmp(cmd[current_cmd], ";") != 0)
+            {
+                args[arg_index++] = cmd[current_cmd++];
+            }
 
-        // Gérer les erreurs éventuelles
-        if (result != 0)
-        {
-            fprintf(stderr, "Erreur lors de l'exécution de la commande '%s' avec le code %d\n",
-                    args[0], result);
+            // Terminer la commande par NULL pour compatibilité avec execute_command
+            args[arg_index] = NULL;
+
+            // Passer au prochain argument après ';'
+            if (cmd[current_cmd] != NULL && strcmp(cmd[current_cmd], ";") == 0)
+            {
+                current_cmd++;
+            }
+
+            // Appeler la fonction execute_command pour gérer la commande
+            int result = execute_command(args, arg_index);
+
+            // Gérer les erreurs éventuelles
+            if (result != 0)
+            {
+                fprintf(stderr, "Erreur lors de l'exécution de la commande '%s' avec le code %d\n",
+                        args[0], result);
+            }
         }
     }
 

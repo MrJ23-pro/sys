@@ -1,0 +1,1343 @@
+#include <stdio.h>
+#include <stdlib.h>
+#include <unistd.h>
+#include <string.h>
+#include <sys/types.h>
+#include <sys/wait.h>
+#include "pipelines.h"
+#include "external_command.h"
+int execute_pipelines(char **cmd)
+{
+    // Compter le nombre de commandes (sÃ©parÃ©es par des pipes)
+    int cmd_start = 0; // Indice de dÃ©but de la commande
+    int cmd_count = 1; // Nombre de commandes
+    for (int i = 0; cmd[i] != NULL; i++) { // Parcourir les arguments
+        if (strcmp(cmd[i], "|") == 0) { // Si on trouve
+            cmd_count++; // On incrÃ©mente le nombre de commandes
+        }
+    }
+
+    int pipes[cmd_count-1][2]; // CrÃ©ation d'un Tableau de pipes
+    int current_cmd = 0; // Indice de la commande courante
+    int cmd_index = 0; // Indice de l'argument courant
+
+    while (current_cmd < cmd_count) { // Tant qu'on a pas parcouru toutes les commandes
+        // CrÃ©er le pipe pour la commande courante
+        if (current_cmd < cmd_count - 1) {
+            if (pipe(pipes[current_cmd]) < 0) {
+                perror("pipe");
+                return 1;
+            }
+        }
+
+        pid_t pid = fork(); // CrÃ©er un processus fils
+        if (pid == 0) { 
+            // Processus fils
+           
+            if (current_cmd > 0) { // Configurer l'entrÃ©e Ã  partir du pipe prÃ©cÃ©dent
+                dup2(pipes[current_cmd-1][0], STDIN_FILENO); // Dupliquer l'entrÃ©e standard
+            }
+            
+            if (current_cmd < cmd_count - 1) { // Configurer la sortie vers le pipe actuel
+                dup2(pipes[current_cmd][1], STDOUT_FILENO); // Dupliquer la sortie standard
+            }
+
+            // Fermeture de tous les pipes
+            for (int i = 0; i < cmd_count-1; i++) {
+                close(pipes[i][0]);
+                close(pipes[i][1]);
+            }
+ 
+            // On construit la commande Ã  exÃ©cuter
+            char *args[BUFFER_SIZE];
+            int arg_index = 0; // Indice de l'argument courant
+            while (cmd[cmd_index] != NULL && strcmp(cmd[cmd_index], "|") != 0) { // Tant que l'argument n'est pas NULL et n'est pas un pipe
+                args[arg_index++] = cmd[cmd_index++]; // On ajoute l'argument Ã  la commande
+            }
+            args[arg_index] = NULL; // On termine la commande par NULL
+
+            execvp(args[0], args); // On exÃ©cute la commande
+            perror("execvp");
+            exit(1);
+        }
+
+        if (current_cmd > 0) { // Fermer le pipe prÃ©cÃ©dent
+            close(pipes[current_cmd-1][0]); 
+            close(pipes[current_cmd-1][1]);
+        }
+
+        // On avance Ã  la prochaine commande    
+        while (cmd[cmd_index] != NULL && strcmp(cmd[cmd_index], "|") != 0) { // Tant que l'argument n'est pas NULL et n'est pas un pipe
+            cmd_index++; // On avance Ã  l'argument suivant
+        }
+        if (cmd[cmd_index] != NULL) { // Si l'argument n'est pas NULL
+            cmd_index++; // On saute  le '|'
+        }
+        current_cmd++; // On passe Ã  la commande suivante
+    }
+
+    // On attend que tous les processus fils se terminent
+    for (int i = 0; i < cmd_count; i++) {
+        wait(NULL);
+    }
+
+    return 0;
+}
+#include <stdio.h>
+
+
+#ifndef INTERNAL_COMMAND_H
+#define INTERNAL_COMMAND_H
+
+int mon_pwd(size_t taille); // affiche le chemin du rÃ©pertoire courant
+int exit_shell(int result,char **arguments,size_t taille); // quitte le shell
+int ftype(char **ref,size_t taille); // affiche le type d'un fichier
+int mon_cd(char **arguments,size_t taille);  // change le rÃ©pertoire courant
+
+#endif
+#include <stdio.h>
+#include <stdlib.h>
+#include <unistd.h>
+#include <sys/types.h>
+#include <sys/stat.h>
+#include <sys/wait.h>
+#include <dirent.h>
+#include <string.h>
+#include <limits.h> //pour PATH_MAX
+#include <errno.h>
+#include <libgen.h>
+#include <readline/readline.h>
+#include <readline/history.h>
+#include "internal_command.h"
+
+// Fonction qui permet d'afficher le contenu du rÃ©pertoire courant
+int mon_pwd(size_t taille)
+{
+    if (taille >1){
+        perror("pwd: too many arguments\n"); // Affichage d'un message d'erreur
+        return 1;
+    }
+    char path[PATH_MAX];  // DÃ©claration d'un tableau de char de taille PATH_MAX
+
+    if (getcwd(path, sizeof(path)) == NULL) // Si la fonction getcwd renvoie NULL, cela signifie qu'il y a eu une erreur
+   
+    {
+        perror("getcwd"); 
+        return 1;
+    }
+
+    if (write(1, path, strlen(path)) < 0) // Si la fonction write renvoie -1, cela signifie qu'il y a eu une erreur
+   
+    {
+        perror("write");
+        return 1;
+    }
+
+    if (write(1, "\n", 1) < 0) // Si la fonction write renvoie -1, cela signifie qu'il y a eu une erreur
+   
+    {
+        perror("write");
+        return 1;
+    }
+
+    return 0;
+}
+// Fonction qui permet d'afficher le contenu du rÃ©pertoire courant
+int exit_shell(int result, char **arguments,size_t taille)
+{
+    if (taille > 2) // Si la taille est supÃ©rieure Ã  2
+    {
+        perror("exit: too many arguments\n"); // Affichage d'un message d'erreur
+        return 1;
+    }
+    int exit_value = result; // Valeur de retour par dÃ©faut
+
+    if (arguments != NULL && arguments[1] != NULL) // Si l'argument n'est pas NULL
+    {
+        char *endptr; // DÃ©claration d'un pointeur sur char
+        long value = strtol(arguments[1], &endptr, 10); // Conversion de la chaine de caractÃ¨re en long
+        if (*endptr == '\0') // Si le pointeur est Ã©gal Ã  la fin de la chaine de caractÃ¨re
+        {
+            exit_value = (int)value; // La valeur de retour est Ã©gale Ã  la valeur convertie
+        }
+        
+    }
+
+    if (arguments != NULL) // Si l'argument n'est pas NULL
+    {
+        free(arguments); // LibÃ©ration de la mÃ©moire
+    }
+
+    clear_history(); // Efface l'historique de la ligne de commande
+    exit(exit_value); // Sortie du programme
+}
+
+// Fonction qui permet d'afficher le contenu du rÃ©pertoire courant
+int ftype(char **ref, size_t taille)
+{
+    if (taille > 2) // Si la taille est supÃ©rieure Ã  2
+    {
+        perror("ftype: too many arguments\n"); // Affichage d'un message d'erreur
+        return 1;
+    }
+    if (ref[1] == NULL) // Si l'argument est NULL
+    {
+        printf("Pas d'arguments\n"); // Affichage d'un message d'erreur
+        return 1;
+    }
+    struct stat st; // DÃ©claration d'une structure stat
+    if (lstat(ref[1], &st) != 0) // Si la fonction lstat renvoie -1
+    {
+        perror("ftype"); // Affichage d'un message d'erreur
+        return 1;
+    }
+
+// Si le fichier est un fichier rÃ©gulier
+    if (S_ISREG(st.st_mode))
+    {
+        if (write(STDOUT_FILENO, "regular file\n", 13) < 0) // Si la fonction write renvoie -1->Erreur
+       
+        {
+            return 1;
+        }
+    }
+    // Si le fichier est un rÃ©pertoire
+    else if (S_ISDIR(st.st_mode))
+    {
+        if (write(STDOUT_FILENO, "directory\n", 10) < 0)// Si la fonction write renvoie -1->Erreur
+        {
+            return 1;
+        }
+    }
+    // Si le fichier est un lien symbolique
+    else if (S_ISLNK(st.st_mode))
+    {
+        if (write(STDOUT_FILENO, "symbolic link\n", 14) < 0)// Si la fonction write renvoie -1->Erreur
+        {
+            return 1;
+        }
+    }
+    //Si le fichier est un tube nommÃ©
+    else if (S_ISFIFO(st.st_mode))
+    {
+        if (write(STDOUT_FILENO, "named pipe\n", 11) < 0)// Si la fonction write renvoie -1->Erreur
+        {
+            return 1;
+        }
+    }
+    else
+    {
+        if (write(STDOUT_FILENO, "other\n", 6) < 0) // Si la fonction write renvoie -1->Erreur
+        {
+            return 1;
+        }
+    }
+    return 0;
+}
+
+// Fonction qui permet d'afficher le contenu du rÃ©pertoire courant
+int mon_cd(char **arguments,size_t taille)
+{
+    char cwd[PATH_MAX]; // DÃ©claration d'un tableau de char de taille PATH_MAX
+
+    if (getcwd(cwd, sizeof(cwd)) == NULL) // Si la fonction getcwd renvoie NULL, cela signifie qu'il y a eu une erreur
+    {
+        perror("getcwd"); // Affichage d'un message d'erreur
+        return 1;
+    }
+    if (taille>2){ // Si la taille est supÃ©rieure Ã  2
+        perror("cd: too many arguments"); // Affichage d'un message d'erreur
+        return 1;
+    }
+
+    if (arguments[1] == NULL) // Si l'argument est NULL 
+    {
+        char *home = getenv("HOME"); // DÃ©claration d'un pointeur sur char
+        if (home == NULL) //Si le pointeur est null
+        {
+            return 1;
+        }
+
+        setenv("OLDPWD", cwd, 1); // DÃ©finit une variable d'environnement
+
+        if (chdir(home) < 0) // Si la fonction chdir renvoie -1 -> Erreur
+        {
+            perror("chdir");
+            return 1;
+        }
+        return 0;
+    }
+
+    if (strcmp(arguments[1], "-") == 0) // Si les deux chaines de caractÃ¨res sont Ã©gales
+    {
+        char *oldpwd = getenv("OLDPWD"); // DÃ©claration d'un pointeur sur char
+        if (oldpwd == NULL) // Si le pointeur est null
+        {
+            return 1;
+        }
+
+        if (chdir(oldpwd) < 0) // Si la fonction chdir renvoie -1 -> Erreur
+        {
+            perror("chdir");
+            return 1;
+        }
+
+        setenv("OLDPWD", cwd, 1); // DÃ©finit une variable d'environnement
+        return 0;
+    }
+
+    struct stat st; // DÃ©claration d'une structure stat
+    if (stat(arguments[1], &st) != 0 || !S_ISDIR(st.st_mode)) // Si la fonction stat renvoie -1 ou si le fichier n'est pas un rÃ©pertoire->Erreur
+    {
+        perror("stat");
+        return 1;
+    }
+
+    setenv("OLDPWD", cwd, 1); // DÃ©finit une variable d'environnement
+
+    if (chdir(arguments[1]) < 0) // Si la fonction chdir renvoie -1 -> Erreur
+    {
+        perror("chdir");
+        return 1;
+    }
+
+    return 0;
+}
+#ifndef COMMANDE_STRUCT_H
+#define COMMANDE_STRUCT_H
+
+int execute_sequence(char **cmd); // Fonction qui exÃ©cute une commande externe
+
+#endif
+#ifndef PIPELINES_H
+#define PIPELINES_H
+
+int execute_pipelines(char **cmd);
+
+#endif
+#include <stdio.h>
+
+
+#ifndef ITERATIVE_COMMAND_H
+#define ITERATIVE_COMMAND_H
+
+
+int verif_arguments(char **arguments, size_t taille); //verifie si les arguments sont corrects
+char **recuperation_option(char **arguments, size_t taille,int *index );
+int my_for(char **arguments, size_t taille); //fonction qui execute la commande for
+
+
+#endif
+#include <stdio.h>
+#include <stdlib.h>
+#include <unistd.h>
+#include <string.h>
+#include <sys/types.h>
+#include <sys/wait.h>
+#include "external_command.h"
+#include "commande_struct.h"
+#include "shell.h"
+
+int execute_sequence(char **cmd)
+{
+    int current_cmd = 0; // Commande courante
+
+    while (cmd[current_cmd] != NULL)
+    {
+        // Si la commande est un 'for', traiter tout le bloc jusqu'Ã  '}'
+        if (strcmp(cmd[current_cmd], "for") == 0)
+        {
+            // Construire la commande complÃ¨te pour 'for'
+            char *args[BUFFER_SIZE];
+            int arg_index = 0;
+            int brace_count = 0;
+
+            do
+            {
+                args[arg_index++] = cmd[current_cmd];
+
+                // Compter les accolades ouvrantes et fermantes
+                if (strcmp(cmd[current_cmd], "{") == 0)
+                {
+                    brace_count++;
+                }
+                else if (strcmp(cmd[current_cmd], "}") == 0)
+                {
+                    brace_count--;
+                }
+
+                current_cmd++;
+
+                // DÃ©tection des erreursÂ : manque d'accolades ouvrantes ou fermantes
+                if (brace_count < 0)
+                {
+                    fprintf(stderr, "ErreurÂ : accolade fermante '}' sans accolade ouvrante '{'.\n");
+                    return -1;
+                }
+
+            } while (cmd[current_cmd] != NULL && (brace_count > 0 || strcmp(cmd[current_cmd], "}") != 0));
+
+            // VÃ©rifier si l'accolade fermante est manquante
+            if (brace_count != 0)
+            {
+                fprintf(stderr, "ErreurÂ : accolades non Ã©quilibrÃ©es dans la commande 'for'.\n");
+                return -1;
+            }
+
+            // Terminer les arguments par NULL
+            args[arg_index] = NULL;
+
+            // DEBUG : Afficher tous les arguments capturÃ©s
+            for (size_t k = 0; args[k] != NULL; k++)
+            {
+                printf("args[%zu] = %s\n", k, args[k]);
+            }
+
+            // Appeler la fonction execute_command pour exÃ©cuter le bloc complet
+            int result = execute_command(args, arg_index);
+
+            // GÃ©rer les erreurs Ã©ventuelles
+            if (result != 0)
+            {
+                fprintf(stderr, "Erreur lors de l'exÃ©cution du bloc 'for' avec le code %d\n", result);
+            }
+        }
+        else
+        {
+            // Construire la commande actuelle jusqu'au prochain ';'
+            char *args[BUFFER_SIZE];
+            int arg_index = 0;
+
+            while (cmd[current_cmd] != NULL && strcmp(cmd[current_cmd], ";") != 0)
+            {
+                args[arg_index++] = cmd[current_cmd++];
+            }
+
+            // Terminer la commande par NULL pour compatibilitÃ© avec execute_command
+            args[arg_index] = NULL;
+
+            // Passer au prochain argument aprÃ¨s ';'
+            if (cmd[current_cmd] != NULL && strcmp(cmd[current_cmd], ";") == 0)
+            {
+                current_cmd++;
+            }
+
+            // Appeler la fonction execute_command pour gÃ©rer la commande
+            int result = execute_command(args, arg_index);
+
+            // GÃ©rer les erreurs Ã©ventuelles
+            if (result != 0)
+            {
+                fprintf(stderr, "Erreur lors de l'exÃ©cution de la commande '%s' avec le code %d\n",
+                        args[0], result);
+            }
+        }
+    }
+
+    return 0;
+}
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <unistd.h>
+#include <dirent.h>
+#include <sys/types.h>
+#include <limits.h>
+#include "external_command.h"
+#include "internal_command.h"
+#include "shell.h"
+#include <sys/stat.h>
+#include <fcntl.h>
+#include <sys/wait.h>
+#include "commande_struct.h"
+
+typedef enum
+{
+    r,
+    A,
+    e,
+    t,
+    p,
+
+} AllOptions;
+
+AllOptions get_option(char *option)
+{
+    if (strcmp(option, "-r") == 0)
+    {
+        return r;
+    }
+    else if (strcmp(option, "-A") == 0)
+    {
+        return A;
+    }
+    else if (strcmp(option, "-e") == 0)
+    {
+        return e;
+    }
+    else if (strcmp(option, "-t") == 0)
+    {
+        return t;
+    }
+    else if (strcmp(option, "-p") == 0)
+    {
+        return p;
+    }
+    else
+    {
+        return 1;
+    }
+}
+
+int verif_option(char **arguments)
+{
+    int i = 4;
+    while (get_option(arguments[i]) != 1)
+    {
+        i++;
+    }
+    return i;
+}
+
+// VÃ©rifie si les arguments sont corrects
+int verif_arguments(char **arguments, size_t taille)
+{
+    if (taille < 8) // 8 car il faut au moins 8 arguments pour la commande for->Erreur
+    {
+        printf("erreur ici\n");
+        perror("taille");
+        return 1;
+    }
+    size_t index = verif_option(arguments);
+    if (strcmp(arguments[2], "in") == 0 && strcmp(arguments[4], "{") == 0 && strcmp(arguments[taille - 1], "}") == 0) // Si les arguments ne sont pas corrects->Erreur
+    {
+        return 5;
+    }
+
+    else if (strcmp(arguments[2], "in") == 0 && strcmp(arguments[index], "{") == 0 && strcmp(arguments[taille - 1], "}") == 0)
+    {
+        index = index + 1;
+        return index;
+    }
+    else
+    {
+        return 1;
+    }
+}
+
+// RÃ©cupÃ¨re les options de la commande
+char **recuperation_option(char **arguments, size_t taille, size_t *index, int indexArgument)
+{
+
+    char **tableau = malloc(BUFFER_SIZE * sizeof(char *)); // Allocation mÃ©moire pour le tableau
+    if (tableau == NULL)                                   // Erreur d'allocation mÃ©moire
+    {
+        perror("tableau NULL");
+        return NULL;
+    }
+
+    if (contains_pointVirgule(arguments, taille) == 2)
+    {
+        return NULL;
+    }
+    else
+    {
+        tableau[0] = arguments[indexArgument]; // On rÃ©cupÃ¨re la commande
+        size_t j = 1;
+        int k = indexArgument + 1;
+        for (size_t i = k; i < taille - 2; i++) // On rÃ©cupÃ¨re les options
+        {
+            tableau[j++] = arguments[i];
+        }
+        *index = j;     // On met Ã  jour l'index
+        return tableau; // On retourne le tableau
+    }
+}
+
+// Fonction qui exÃ©cute la commande for
+int my_for(char **arguments, size_t taille)
+{
+    int result = 1;
+    int index = verif_arguments(arguments, taille);
+    if (index == 1)
+    {
+        return 1;
+    }
+
+    size_t j = 0;
+    char **tableau = recuperation_option(arguments, taille, &j, index);
+    if (tableau == NULL)
+    {
+        perror("tableau NULL");
+        return 1;
+    }
+    //    for (size_t k = 0; tableau[k] != NULL; k++)
+    //             {
+    //                 printf("tableau[%zu] = %s\n", k, tableau[k]);
+    //             }
+
+    DIR *dirp = opendir(arguments[3]);
+
+    if (dirp == NULL)
+    {
+        perror("Erreur lors de l'ouverture du rÃ©pertoire\n");
+        free(tableau);
+        return 1;
+    }
+
+    struct dirent *entry;
+    char path[PATH_MAX];
+
+    while ((entry = readdir(dirp)) != NULL)
+    {
+        if (strcmp(entry->d_name, ".") != 0 && strcmp(entry->d_name, "..") != 0 &&
+            entry->d_name[0] != '.')
+        {
+            if (snprintf(path, sizeof(path), "%s/%s", arguments[3], entry->d_name) >= PATH_MAX)
+            {
+                perror("Chemin trop long");
+                continue;
+            }
+            // VÃ©rifier si l'entrÃ©e est un rÃ©pertoire
+
+            char *dynamic_path = strdup(path);
+            if (dynamic_path == NULL)
+            {
+                perror("Erreur d'allocation mÃ©moire pour chemin\n");
+                continue;
+            }
+            char first_char = '\0';
+            // Traitement des arguments contenant $F
+            // printf("%d\n",index);
+            for (size_t i = index; i < taille - 1; i++)
+            {
+                char *arg = strdup(arguments[i]);
+                char *pos;
+                // Chercher un $ suivi de n'importe quel caractÃ¨re
+                while ((pos = strchr(arg, '$')) != NULL && *(pos + 1) != '\0')
+                {
+                    if (first_char == '\0')
+                    {
+                        first_char = *(pos + 1); // Stocker le premier caractÃ¨re aprÃ¨s $
+                    }
+
+                    if (*(pos + 1) == first_char)
+                    {
+                        char *new_arg = malloc(PATH_MAX);
+                        if (new_arg == NULL)
+                        {
+                            perror("Erreur d'allocation mÃ©moire");
+                            free(arg);
+                            continue;
+                        }
+
+                        // Copie la partie avant $
+                        strncpy(new_arg, arg, pos - arg);
+                        new_arg[pos - arg] = '\0';
+                        // Ajoute le chemin
+                        strcat(new_arg, dynamic_path);
+                        // Ajoute le reste de l'argument aprÃ¨s le caractÃ¨re qui suit $
+                        strcat(new_arg, pos + 2);
+                        free(arg);
+                        arg = new_arg;
+                    }
+                    else
+                    {
+                        break; // Ne pas remplacer si ce n'est pas le bon caractÃ¨re
+                    }
+                }
+                tableau[i - index] = strdup(arg);
+                free(arg);
+
+
+
+            }
+
+            tableau[j + 1] = NULL;
+            // for (size_t k = 0; tableau[k] != NULL; k++)
+            // {
+            //     printf("tableau[%zu] = %s\n", k, tableau[k]);
+            // }
+
+            //    printf("%zu\n",j);
+            if (contains_pointVirgule(tableau, j + 1) && strcmp(tableau[0],"for")!=0 )
+            {
+    
+                result = execute_sequence(tableau);
+            }
+            else
+            {
+                result = execute_command(tableau, j + 1);
+            }
+            if (result != 0)
+            {
+                perror("Erreur lors de l'exÃ©cution de la commande\n");
+            }
+
+            // LibÃ©ration de la mÃ©moire
+            for (size_t i = 0; i < j; i++)
+            {
+                free(tableau[i]);
+            }
+            free(dynamic_path);
+        }
+    }
+
+    free(tableau);
+    closedir(dirp);
+
+    return 0;
+}#include <stdio.h>
+#include <stdlib.h>
+#include <unistd.h>
+#include <sys/types.h>
+#include <sys/stat.h>
+#include <sys/wait.h>
+#include <dirent.h>
+#include <string.h>
+#include <limits.h> //pour PATH_MAX
+#include <errno.h>
+#include <libgen.h>
+#include <readline/readline.h>
+#include <readline/history.h>
+#include "shell.h"
+#include "external_command.h"
+#include "internal_command.h"
+#include "iterative_command.h"
+#include "redirection.h"
+#include "pipelines.h"
+
+int val_retour_redirection = 0;
+
+// Fonction pour recuperer le type de la commande
+AllCommands get_command_type(const char *command)
+{
+    if (strcmp(command, "cd") == 0) // Si la commande est cd
+    {
+        return CD;
+    }
+    else if (strcmp(command, "pwd") == 0) // Si la commande est pwd
+    {
+        return PWD;
+    }
+    else if (strcmp(command, "ftype") == 0) // Si la commande est ftype
+    {
+        return FTYPE;
+    }
+    else if (strcmp(command, "for") == 0) // Si la commande est for
+    {
+        return FOR;
+    }
+    else if (strcmp(command, "exit") == 0) // Si la commande est exit
+    {
+        return EXIT;
+    }
+    else // Sinon la commande est externe
+    {
+        return EXTERNE;
+    }
+}
+static int result = 0; // Variable pour stocker le resultat de la commande
+
+// Fonction pour executer la commande
+int execute_command(char **arguments, size_t taille)
+{
+    if (taille == 0 || arguments[0] == NULL) // Si il n'y a pas de commande->Erreur
+    {
+        printf("Erreur : aucune commande spÃ©cifiÃ©e.\n");
+        return 1;
+    }
+
+    AllCommands cmd_type = get_command_type(arguments[0]); // Sinon ecuperer le type de la commande
+
+    // Switch pour executer la bonne commande
+    switch (cmd_type)
+    {
+    case CD:
+        result = mon_cd(arguments, taille);
+        break;
+    case PWD:
+        result = mon_pwd(taille);
+        break;
+    case FTYPE:
+        result = ftype(arguments, taille);
+        break;
+    case FOR:
+        result = my_for(arguments, taille);
+        break;
+    case EXIT:
+        result = exit_shell(result, arguments, taille);
+        break;
+    case EXTERNE:
+    default:
+        result = commande_externe(arguments);
+        break;
+    }
+
+    return result; // Retourner le resultat de la commande
+}
+
+// Fonction pour tronquer un repertoire
+void tronquer_repertoire(const char *cwd, char *output, size_t max_len)
+{
+    size_t len = strlen(cwd); // Taille du repertoire
+
+    if (len <= max_len) // Si la taille du repertoire est inferieur Ã  max_len
+    {
+        snprintf(output, max_len + 1, "%s", cwd); // On copie le repertoire dans output
+    }
+    else
+    {
+        snprintf(output, max_len + 1, "...%s", cwd + (len - max_len + 3)); // Sinon on copie les 3 derniers caracteres du repertoire
+    }
+}
+
+// Fonction pour construire  le prompt
+void construire_prompt(char *prompt, size_t taille, int last_status, const char *cwd)
+{
+    char truncated_cwd[31];                                              // Initilisation du repertoire tronquÃ©
+    const char *status_color = last_status == 0 ? ANSI_GREEN : ANSI_RED; // Couleur du status
+    const char *dir_color = ANSI_BLUE;                                   // Couleur du repertoire
+
+    char status[10];
+    if (last_status == 6.)
+    {
+        snprintf(status, sizeof(status), "SIG"); // On stocke le status
+    }
+    else
+    {
+        snprintf(status, sizeof(status), "%d", last_status);
+    }
+    int limite_visible = 30 - (int)(strlen(status) + 4); // Limite du repertoire visible
+
+    tronquer_repertoire(cwd, truncated_cwd, limite_visible); // Limiter le rÃ©pertoire Ã  30 - taille fixe restante
+
+    snprintf(prompt, taille, "%s[%s]%s%s%s$ ",
+             status_color, status,
+             dir_color, truncated_cwd,
+             ANSI_RESET); // Construction du prompt
+}
+
+// Fonction pour parser une commande
+char **parse_command(char *command, size_t *taille)
+{
+    // Initialisation des variables
+    int buffer_size = BUFFER_SIZE;
+    int index = 0;
+    char *token;
+    char **tokens = malloc(buffer_size * sizeof(char *));
+
+    if (!tokens)
+    {
+        printf("Erreur d'allocation initiale\n");
+        exit_shell(EXIT_FAILURE, NULL, 0);
+    }
+    // On dÃ©coupe la commande en tokens
+    token = strtok(command, " ");
+    while (token != NULL)
+    { // Tant que le token n'est pas NULL
+        if (strcmp(token, "|") == 0)
+        {                            // Si le token est un pipe
+            tokens[index++] = token; // On l'ajoute au tableau de tokens
+        }
+        else if (strcmp(token, "<") == 0 || strcmp(token, ">") == 0 ||
+                 strcmp(token, ">>") == 0 || strcmp(token, "2>") == 0 ||
+                 strcmp(token, "2>>") == 0 || strcmp(token, ">|") == 0 || strcmp(token, "2>|") == 0)
+        { // Si le token est une redirection
+            if (index > 0 && strcmp(tokens[index - 1], "exit") == 0)
+            {
+                // val_retour_redirection=1;
+
+                free(tokens);
+                exit_shell(EXIT_SUCCESS, NULL, 0); // Quitte immÃ©diatement
+            }
+
+            char *symb = token;        // On stocke le symbole de redirection
+            token = strtok(NULL, " "); // On rÃ©cupÃ¨re le token suivant
+            if (token == NULL)
+            {
+                printf("Erreur de syntaxe\n");
+                free(tokens);                      // On libÃ¨re la mÃ©moire
+                exit_shell(EXIT_FAILURE, NULL, 0); // On sort du shell
+            }
+            else if (token != NULL)
+            {                                                          // Si le token n'est pas NULL
+                val_retour_redirection = all_redirection(symb, token); // On effectue la redirection
+            }
+        }
+        else
+        {
+            tokens[index++] = token; // On ajoute le token au tableau de tokens
+        }
+
+        if (index >= buffer_size)
+        {                                                                // Si l'index est supÃ©rieur Ã  la taille du buffer
+            buffer_size *= 2;                                            // On double la taille du buffer
+            char **temp = realloc(tokens, buffer_size * sizeof(char *)); // On rÃ©aloue la mÃ©moire
+            if (!temp)
+            {                 // Si la rÃ©allocation a Ã©chouÃ©
+                free(tokens); // On libÃ¨re la mÃ©moire
+                printf("Erreur de rÃ©allocation\n");
+                exit_shell(EXIT_FAILURE, NULL, 0); // On sort du shell
+            }
+            tokens = temp; // On met Ã  jour le tableau de tokens
+        }
+
+        token = strtok(NULL, " "); // On rÃ©cupÃ¨re le token suivant
+    }
+
+    tokens[index] = NULL; // On termine le tableau de tokens par NULL
+    *taille = index;      // On met Ã  jour la taille du tableau de tokens
+    return tokens;        // On retourne le tableau de tokens
+}
+
+// Fonction pour vÃ©rifier si la commande contient un pipe
+int contains_pipe(char **args, size_t taille)
+{
+    for (size_t i = 0; i < taille; i++) // On parcourt les arguments
+    {
+        if (strcmp(args[i], "|") == 0) // Si on trouve un pipe on retourne 1
+        {
+            return 1;
+        }
+    }
+    return 0;
+}
+
+int contains_pointVirgule(char **args, size_t taille)
+{
+    for (size_t i = 0; i < taille; i++) // On parcourt les arguments
+    {
+        if (strcmp(args[i], ";") == 0) // Si on trouve un point virgule on retourne 1
+        {
+            return 1;
+        }
+    }
+    return 0;
+}#ifndef REDIRECTION_H
+#define REDIRECTION_H
+
+
+int out_redirection(char *output);
+int fout_redirection(char *foutput);
+int input_redirection(char *input);
+int append_redirection(char *append);
+int error_out_redirection(char *error);
+int error_fout_redirection(char *ferror);
+int error_append_redirection(char *error_append);
+int all_redirection(char *symb, char *file);
+
+#endif
+
+#include <stdio.h>
+#include <stdlib.h>
+#include <fcntl.h>
+#include <unistd.h>
+#include <string.h>
+#include "redirection.h"
+#include <errno.h>
+
+
+// Fonction qui gÃ¨re toutes les redirections
+int all_redirection(char *symb, char *file)
+{
+    int fd = -1;        // Descripteur de fichier
+    int sortie = -1;    // STDOUT_FILENO ou STDERR_FILENO
+    int flags = 0;      // Options d'ouverture
+    int exl=0;
+
+    if (strcmp(symb, ">") == 0) {
+        // Redirection de la sortie standard (Ã©crase le fichier)
+        sortie = STDOUT_FILENO;
+        flags = O_CREAT | O_WRONLY | O_EXCL;
+        exl=1;
+        
+        
+    } 
+    else if (strcmp(symb, ">>") == 0) {
+        // Redirection de la sortie standard (ajoute au fichier)
+        sortie = STDOUT_FILENO;
+        flags = O_CREAT | O_WRONLY | O_APPEND;
+    } 
+    else if (strcmp(symb, ">|") == 0) {
+        // Redirection de la sortie standard (Ã©crase le fichier, mÃªme si noclobber est activÃ©)
+        sortie = STDOUT_FILENO;
+        flags = O_CREAT | O_WRONLY | O_TRUNC;
+    }
+    else if (strcmp(symb, "2>") == 0) {
+        // Redirection des erreurs (Ã©crase le fichier)
+        sortie = STDERR_FILENO;
+        flags = O_CREAT | O_WRONLY | O_EXCL;
+        exl=1;
+    } 
+    else if (strcmp(symb, "2>>") == 0) {
+        // Redirection des erreurs (ajoute au fichier)
+        sortie = STDERR_FILENO;
+        flags = O_CREAT | O_WRONLY | O_APPEND;
+    } 
+    else if (strcmp(symb, "2>|") == 0) {
+        // Redirection des erreurs (Ã©crase le fichier, mÃªme si noclobber est activÃ©)
+        sortie = STDERR_FILENO;
+        flags = O_CREAT | O_WRONLY | O_TRUNC;
+    }
+    else if (strcmp(symb, "<") == 0) {
+        // Redirection d'entrÃ©e (lecture d'un fichier)
+        sortie = STDIN_FILENO;
+        flags = O_RDONLY;
+    } 
+    else {
+        perror("all_redirection");
+        return 1;
+    }
+
+    // Ouverture du fichier avec les flags appropriÃ©s
+    fd = open(file, flags, 0644);  // ChangÃ© les permissions Ã  0644
+    if (fd < 0) {
+        if (exl == 1 && errno == EEXIST) {
+            perror("pipeline_run");
+            return 1;
+        }
+    perror("open");
+    return 1;
+    }
+
+// Redirection vers le descripteur souhaitÃ©
+if (dup2(fd, sortie) < 0) {
+    perror("dup2");
+    close(fd);
+    return 1;
+}
+
+close(fd);
+return 0;
+}
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <unistd.h>
+#include <sys/wait.h>
+#include "external_command.h"
+#include "internal_command.h"
+
+// Fonction qui permet d'exÃ©cuter une commande externe
+int commande_externe(char **ref)
+{
+    pid_t pid = fork(); // CrÃ©ation d'un processus fils
+    if (pid < 0)        // Si la crÃ©ation du processus fils a Ã©chouÃ©
+    {
+        perror("fork"); // Affichage du message d'erreur
+        return 1;       // On sort de la fonction
+    }
+
+    if (pid == 0) // Si on est dans le processus fils
+    {
+
+        execvp(ref[0], ref);              // On exÃ©cute la commande externe
+        perror("execvp");                 // Si l'exÃ©cution a Ã©chouÃ©, on affiche un message d'erreur
+        exit_shell(EXIT_FAILURE, ref, 0); // On sort du shell
+    }
+    else
+    {
+        int status;               // Variable pour rÃ©cupÃ©rer le statut du processus fils
+        waitpid(pid, &status, 0); // On attend que le processus fils se termine
+
+        if (WIFEXITED(status)) // Si le processus fils s'est terminÃ© normalement
+        {
+            int return_code = WEXITSTATUS(status); // On rÃ©cupÃ¨re le code de retour du processus fils
+
+            return return_code; // On retourne le code de retour
+        }
+    }
+    return 1; // Erreur trouvÃ©e dans la commande
+}
+#ifndef EXTERNAL_COMMAND_H
+#define EXTERNAL_COMMAND_H
+
+#define BUFFER_SIZE 100 // Taille du buffer pour la lecture des commandes externes
+
+int commande_externe(char **ref); // Fonction qui exÃ©cute une commande externe
+
+#endif
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <unistd.h>
+#include <readline/readline.h>
+#include <readline/history.h>
+
+#include "external_command.h"
+#include "iterative_command.h"
+#include "internal_command.h"
+#include "shell.h"
+#include "redirection.h"
+#include "pipelines.h"
+#include "commande_struct.h"
+
+extern int val_retour_redirection;
+
+int main()
+{
+    char prompt[1080]; // Initialise le prompt
+    char cwd[1024];    // Initialise le cwd
+    char *commande;    // Initialise la commande
+    int result = 0;
+    size_t taille = 0;
+
+    // Boucle infinie pour le prompt
+    while (1)
+    {
+        if (getcwd(cwd, sizeof(cwd)) == NULL) // RÃ©cupere chemin du dossier courant et on le met dans cwd -> si erreur on break
+        {
+            perror("getcwd() error");
+            break;
+        }
+
+        construire_prompt(prompt, sizeof(prompt), result, cwd); // Construit le prompt
+
+        rl_outstream = stderr;       // On redirige les erreurs vers stderr
+        commande = readline(prompt); // On lit la commande
+
+        if (commande == NULL) // Si commande est vide(Ctrl D) on sort du shell
+        {
+
+            exit_shell(result, NULL, 0);
+        }
+
+        if (*commande != '\0') // Si commande n'est pas vide on l'ajoute Ã  l'historique
+        {
+            add_history(commande); // Ajoute la commande Ã  l'historique
+        }
+        if (*commande == '\0') // Si commande est vide on continue
+        {
+            free(commande); // On libÃ¨re la mÃ©moire
+            continue;
+        }
+        int old_in = dup(0);
+        int old_out = dup(1); // On duplique la sortie standard
+        int old_err = dup(2); // On duplique la sortie d'erreur
+                              // printf("0-je rentre dans while\n");
+        val_retour_redirection = 0;
+        char **argumentstest = parse_command(commande, &taille); // On parse la commande
+
+        if (contains_pointVirgule(argumentstest, taille) == 2)
+        {
+            result = execute_sequence(argumentstest);
+        }
+
+        // On vÃ©rifie si la commande contient un pipe ou non
+        else if (contains_pipe(argumentstest, taille))
+        {
+
+            result = execute_pipelines(argumentstest);
+        }
+        else
+        {
+
+            if (val_retour_redirection != 1)
+            {
+                result = execute_command(argumentstest, taille);
+            }
+            else
+            {
+                result = 1;
+            }
+        }
+        free(argumentstest); // On libÃ¨re la mÃ©moire
+        dup2(old_in, 0);
+        dup2(old_out, 1); // On redirige la sortie standard
+        dup2(old_err, 2); // On redirige la sortie d'erreur
+
+        close(old_out); // On ferme la sortie standard
+        close(old_err); // On ferme la sortie d'erreur
+
+        free(commande); // On libÃ¨re la mÃ©moire
+    }
+
+    return 0;
+}#include <stdio.h>
+
+#ifndef SHELL_H // Si la macro SHELL_H n'est pas dÃ©finie
+#define SHELL_H // On la dÃ©finit de maniÃ¨re Ã  ce que le fichier ne soit pas inclus plusieurs fois
+
+#define ANSI_GREEN "\001\033[32m\002" // \001 et \002 sont utilisÃ©s pour Ã©viter des problÃ¨mes de coloration du texte
+#define ANSI_RED "\001\033[91m\002"   // Couleur rouge
+#define ANSI_BLUE "\001\033[34m\002"  // Couleur bleue
+#define ANSI_CYAN "\001\033[36m\002"  // Couleur cyan
+#define ANSI_RESET "\001\033[00m\002" // RÃ©initialisation de la couleur du texte
+
+// DÃ©finition des commandes
+typedef enum
+{
+    CD,
+    PWD,
+    FTYPE,
+    FOR,
+    EXTERNE,
+    EXIT
+
+} AllCommands; // EnumÃ©ration des commandes possibles
+
+AllCommands get_command_type(const char *command);    // Fonction qui retourne le type de commande
+int execute_command(char **arguments, size_t taille); // Fonction qui exÃ©cute la commande
+
+void tronquer_repertoire(const char *cwd, char *output, size_t max_len);               // Fonction qui tronque le chemin du rÃ©pertoire courant
+void construire_prompt(char *prompt, size_t taille, int last_status, const char *cwd); // Fonction qui construit le prompt
+char **parse_command(char *command, size_t *taille);                                   // Fonction qui parse la commande
+int contains_pipe(char **args, size_t taille);                                         // Fonction qui vÃ©rifie si la commande contient un pipe
+int contains_pointVirgule(char **args, size_t taille);
+
+#endif
+ELF          >                    x          @     @   óúUH‰åHƒì0H‰}ØdH‹%(   H‰Eø1Àè    ‰Eğƒ}ğ yH    H‰Çè    ¸   ë{ƒ}ğ u=H‹EØH‹ H‹UØH‰ÖH‰Çè    H    H‰Çè    H‹EØº    H‰Æ¿   è    ë3HMì‹Eğº    H‰Î‰Çè    ‹Eìƒà…Àu‹EìÁø%ÿ   ‰Eô‹Eôë¸   H‹UødH+%(   tè    ÉÃfork execvp  GCC: (Ubuntu 13.3.0-6ubuntu2~24.04) 13.3.0              GNU   À                 zR x            Ô    E†CË                              ñÿ                                                                         Ô       %                      *                      1                      8                      C                      K                       external_command.c commande_externe fork perror execvp exit_shell waitpid __stack_chk_fail                   üÿÿÿÿÿÿÿ0             üÿÿÿÿÿÿÿ8             üÿÿÿÿÿÿÿ[             üÿÿÿÿÿÿÿb                    j             üÿÿÿÿÿÿÿ€             üÿÿÿÿÿÿÿ˜          	   üÿÿÿÿÿÿÿÎ          
+   üÿÿÿÿÿÿÿ                       .symtab .strtab .shstrtab .rela.text .data .bss .rodata .comment .note.GNU-stack .note.gnu.property .rela.eh_frame                                                                                           @       Ô                                    @                     Ø                           &                                                          ,                                                          1                                                         9      0                      ,                             B                      L                                     R                     P                                     j                     p      8                              e      @               è                	                                       ¨                                	                      °      \                                                           t                              ELF          >                    ˜          @     @   óúUH‰åHƒìH‰}øH‹EøH    H‰ÖH‰Çè    …Àu
+¸    é‰   H‹EøH    H‰ÖH‰Çè    …Àu¸   ëhH‹EøH    H‰ÖH‰Çè    …Àu¸   ëGH‹EøH    H‰ÖH‰Çè    …Àu¸   ë&H‹EøH    H‰ÖH‰Çè    …Àu¸   ë¸   ÉÃóúUH‰åHƒì H‰}èÇEü   ëƒEü‹EüH˜HÅ    H‹EèHĞH‹ H‰Çè    ƒøuØ‹EüÉÃóúUH‰åHƒì H‰}èH‰uàHƒ}àw(H    H‰Çè    H    H‰Çè    ¸   é  H‹EèH‰Çè    H˜H‰EøH‹EèHƒÀH‹ H    H‰ÖH‰Çè    …ÀuWH‹EèHƒÀ H‹ H    H‰ÖH‰Çè    …Àu6H‹EàHÁàHPøH‹EèHĞH‹ H    H‰ÖH‰Çè    …Àu
+¸   é‰   H‹EèHƒÀH‹ H    H‰ÖH‰Çè    …ÀucH‹EøHÅ    H‹EèHĞH‹ H    H‰ÖH‰Çè    …Àu7H‹EàHÁàHPøH‹EèHĞH‹ H    H‰ÖH‰Çè    …ÀuHƒEøH‹Eøë¸   ÉÃóúUH‰åHƒì@H‰}ØH‰uĞH‰UÈ‰MÄ¿   è    H‰EøHƒ}ø uH    H‰Çè    ¸    é³   H‹UĞH‹EØH‰ÖH‰Çè    ƒøu
+¸    é‘   ‹EÄH˜HÅ    H‹EØHĞH‹H‹EøH‰HÇEè   ‹EÄƒÀ‰Eä‹EäH˜H‰Eğë:H‹EğHÅ    H‹EØHH‹EèHPH‰UèHÅ    H‹EøHÂH‹H‰HƒEğH‹EĞHƒèH9Eğr¸H‹EÈH‹UèH‰H‹EøÉÃóúUH‰åSHì   Hƒ$ Hìˆ   H‰½xïÿÿH‰µpïÿÿdH‹%(   H‰Eè1ÀÇ…ˆïÿÿ   H‹•pïÿÿH‹…xïÿÿH‰ÖH‰Çè    ‰…Œïÿÿƒ½Œïÿÿu
+¸   éä  HÇ…ïÿÿ    ‹ŒïÿÿH•ïÿÿH‹µpïÿÿH‹…xïÿÿH‰Çè    H‰…°ïÿÿHƒ½°ïÿÿ uH    H‰Çè    ¸   éŒ  H‹…xïÿÿHƒÀH‹ H‰Çè    H‰…¸ïÿÿHƒ½¸ïÿÿ …  H    H‰Çè    H‹…°ïÿÿH‰Çè    ¸   é9  H‹…ÀïÿÿHƒÀH    H‰ÖH‰Çè    …À„Í  H‹…ÀïÿÿHƒÀH    H‰ÖH‰Çè    …À„¨  H‹…Àïÿÿ¶@<.„•  H‹…ÀïÿÿHHH‹…xïÿÿHƒÀH‹H…àïÿÿI‰ÈH‰ÑH    ¾   H‰Ç¸    è    =ÿ  ~H    H‰Çè    é;  H…àïÿÿH‰Çè    H‰…ÈïÿÿHƒ½Èïÿÿ uH    H‰Çè    é  Æ…‡ïÿÿ ‹…ŒïÿÿH˜H‰…˜ïÿÿéÅ  H‹…˜ïÿÿHÅ    H‹…xïÿÿHĞH‹ H‰Çè    H‰… ïÿÿé  €½‡ïÿÿ uH‹…Ğïÿÿ¶@ˆ…‡ïÿÿH‹…ĞïÿÿHƒÀ¶ 8…‡ïÿÿ…  ¿   è    H‰…ØïÿÿHƒ½Øïÿÿ u#H    H‰Çè    H‹… ïÿÿH‰Çè    é›   H‹…ĞïÿÿH+… ïÿÿH‰ÂH‹ ïÿÿH‹…ØïÿÿH‰ÎH‰Çè    H‹…ĞïÿÿH+… ïÿÿH‰ÂH‹…ØïÿÿHĞÆ  H‹•ÈïÿÿH‹…ØïÿÿH‰ÖH‰Çè    H‹…ĞïÿÿHPH‹…ØïÿÿH‰ÖH‰Çè    H‹… ïÿÿH‰Çè    H‹…ØïÿÿH‰… ïÿÿH‹… ïÿÿ¾$   H‰Çè    H‰…ĞïÿÿHƒ½Ğïÿÿ tH‹…ĞïÿÿHƒÀ¶ „À…¸şÿÿë‹…ŒïÿÿH˜H‹•˜ïÿÿH)ÂHÁâH‹…°ïÿÿHH‹… ïÿÿH‰Çè    H‰H‹… ïÿÿH‰Çè    Hƒ…˜ïÿÿH‹…pïÿÿHƒèH9…˜ïÿÿ‚#şÿÿH‹…ïÿÿHƒÀHÅ    H‹…°ïÿÿHĞHÇ     H‹…ïÿÿHPH‹…°ïÿÿH‰ÖH‰Çè    …Àt7H‹…°ïÿÿH‹ H    H‰ÖH‰Çè    …ÀtH‹…°ïÿÿH‰Çè    ‰…ˆïÿÿë#H‹…ïÿÿHPH‹…°ïÿÿH‰ÖH‰Çè    ‰…ˆïÿÿƒ½ˆïÿÿ tH    H‰Çè    HÇ…¨ïÿÿ    ë,H‹…¨ïÿÿHÅ    H‹…°ïÿÿHĞH‹ H‰Çè    Hƒ…¨ïÿÿH‹…ïÿÿH9…¨ïÿÿrÄH‹…ÈïÿÿH‰Çè    H‹…¸ïÿÿH‰Çè    H‰…ÀïÿÿHƒ½Àïÿÿ …êûÿÿH‹…°ïÿÿH‰Çè    H‹…¸ïÿÿH‰Çè    ¸    H‹UèdH+%(   tè    H‹]øÉÃ  -r -A -e -t -p erreur ici taille in { } tableau NULL    Erreur lors de l'ouverture du rÃ©pertoire
+ . .. %s/%s Chemin trop long  Erreur d'allocation mÃ©moire pour chemin
+ Erreur d'allocation mÃ©moire for      Erreur lors de l'exÃ©cution de la commande
+  GCC: (Ubuntu 13.3.0-6ubuntu2~24.04) 13.3.0          GNU   À                 zR x            ¿    E†C¶     <       F    E†C}      \       X   E†CO    |       ş    E†Cõ  $   œ       s   E†CTƒV                                  ñÿ                                                                         ¿                              '     ¿       F       4           X      D                      I                      P     ]      ş       d                      k                           [      s      ˆ                                            •                                            ¥                      ­                      ´                      »                      Ì                      Ü                      ä                      í                       iterative_command.c get_option strcmp verif_option verif_arguments puts perror recuperation_option malloc contains_pointVirgule my_for opendir free snprintf strdup strncpy strcat strchr execute_sequence execute_command readdir closedir __stack_chk_fail                üÿÿÿÿÿÿÿ"             üÿÿÿÿÿÿÿ;             ÿÿÿÿÿÿÿÿF             üÿÿÿÿÿÿÿ\                    g             üÿÿÿÿÿÿÿ}                    ˆ             üÿÿÿÿÿÿÿ                    ©             üÿÿÿÿÿÿÿ÷             üÿÿÿÿÿÿÿ#                   +            üÿÿÿÿÿÿÿ2                   :         	   üÿÿÿÿÿÿÿP            üÿÿÿÿÿÿÿh                   s            üÿÿÿÿÿÿÿ‰                    ”            üÿÿÿÿÿÿÿµ            "       À            üÿÿÿÿÿÿÿà                   ë            üÿÿÿÿÿÿÿ                                üÿÿÿÿÿÿÿ8            "       C            üÿÿÿÿÿÿÿ~            üÿÿÿÿÿÿÿ            $       ˜         	   üÿÿÿÿÿÿÿµ            üÿÿÿÿÿÿÿ³            üÿÿÿÿÿÿÿú         
+   üÿÿÿÿÿÿÿ            $                	   üÿÿÿÿÿÿÿ:            üÿÿÿÿÿÿÿV            4       ^         	   üÿÿÿÿÿÿÿm            üÿÿÿÿÿÿÿ‰            _       ”            üÿÿÿÿÿÿÿ®            a       ¹            üÿÿÿÿÿÿÿ            d                   üÿÿÿÿÿÿÿ!            j       )         	   üÿÿÿÿÿÿÿ=            üÿÿÿÿÿÿÿU            |       ]         	   üÿÿÿÿÿÿÿ¡            üÿÿÿÿÿÿÿë            üÿÿÿÿÿÿÿ            ¦                	   üÿÿÿÿÿÿÿ            üÿÿÿÿÿÿÿI            üÿÿÿÿÿÿÿ€            üÿÿÿÿÿÿÿ            üÿÿÿÿÿÿÿ¬            üÿÿÿÿÿÿÿÎ            üÿÿÿÿÿÿÿ(            üÿÿÿÿÿÿÿ:            üÿÿÿÿÿÿÿ›            üÿÿÿÿÿÿÿ°            Ã       »            üÿÿÿÿÿÿÿÎ            üÿÿÿÿÿÿÿó            üÿÿÿÿÿÿÿ	            Ì                	   üÿÿÿÿÿÿÿB            üÿÿÿÿÿÿÿi            üÿÿÿÿÿÿÿx            üÿÿÿÿÿÿÿœ            üÿÿÿÿÿÿÿ«            üÿÿÿÿÿÿÿÄ            üÿÿÿÿÿÿÿ                      @             ¿       `                   €             ]                    [       .symtab .strtab .shstrtab .rela.text .data .bss .rodata .comment .note.GNU-stack .note.gnu.property .rela.eh_frame                                                                                           @       Î                                   @               ˆ                                 &                     	                                     ,                     	                                     1                     	      ü                              9      0               
+      ,                             B                      8
+                                     R                     8
+                                     j                     X
+      À                              e      @               ¨      x          	                                             p                          	                      ˆ      ş                                                           t                              ELF          >                    
+          @     @   óúUH‰åHìp  dH‹%(   H‰Eø1ÀÇ…˜÷ÿÿ    HÇ…¨÷ÿÿ    H…À÷ÿÿ¾   H‰Çè    H…Àu-H    H‰Çè    ¸    H‹UødH+%(   „  é  HÀ÷ÿÿ‹•˜÷ÿÿH…Àûÿÿ¾8  H‰Çè    H‹    H‰    H…ÀûÿÿH‰Çè    H‰…°÷ÿÿHƒ½°÷ÿÿ u‹…˜÷ÿÿº    ¾    ‰Çè    H‹…°÷ÿÿ¶ „ÀtH‹…°÷ÿÿH‰Çè    H‹…°÷ÿÿ¶ „ÀuH‹…°÷ÿÿH‰Çè    ég  ¿    è    ‰…œ÷ÿÿ¿   è    ‰… ÷ÿÿ¿   è    ‰…¤÷ÿÿÇ        H•¨÷ÿÿH‹…°÷ÿÿH‰ÖH‰Çè    H‰…¸÷ÿÿH‹•¨÷ÿÿH‹…¸÷ÿÿH‰ÖH‰Çè    ƒøuH‹…¸÷ÿÿH‰Çè    ‰…˜÷ÿÿëjH‹•¨÷ÿÿH‹…¸÷ÿÿH‰ÖH‰Çè    …ÀtH‹…¸÷ÿÿH‰Çè    ‰…˜÷ÿÿë6‹    ƒøt!H‹•¨÷ÿÿH‹…¸÷ÿÿH‰ÖH‰Çè    ‰…˜÷ÿÿë
+Ç…˜÷ÿÿ   H‹…¸÷ÿÿH‰Çè    ‹…œ÷ÿÿ¾    ‰Çè    ‹… ÷ÿÿ¾   ‰Çè    ‹…¤÷ÿÿ¾   ‰Çè    ‹… ÷ÿÿ‰Çè    ‹…¤÷ÿÿ‰Çè    H‹…°÷ÿÿH‰Çè    é©ıÿÿè    ÉÃgetcwd() error  GCC: (Ubuntu 13.3.0-6ubuntu2~24.04) 13.3.0              GNU   À                 zR x            ‘   E†Cˆ                             ñÿ                                                                         ‘                                                                        -                      4                      A                      J                      U                      a                      f                      j                                                                  ¥                      ¶                      Ä                      Ö                      æ                      ë                      ñ                       main.c main getcwd perror construire_prompt stderr rl_outstream readline exit_shell add_history free dup val_retour_redirection parse_command contains_pointVirgule execute_sequence contains_pipe execute_pipelines execute_command dup2 close __stack_chk_fail       C             üÿÿÿÿÿÿÿO             üÿÿÿÿÿÿÿW             üÿÿÿÿÿÿÿ–             üÿÿÿÿÿÿÿ             üÿÿÿÿÿÿÿ¤          	   üÿÿÿÿÿÿÿ³          
+   üÿÿÿÿÿÿÿÛ             üÿÿÿÿÿÿÿø             üÿÿÿÿÿÿÿ            üÿÿÿÿÿÿÿ$            üÿÿÿÿÿÿÿ4            üÿÿÿÿÿÿÿD            üÿÿÿÿÿÿÿP            øÿÿÿÿÿÿÿm            üÿÿÿÿÿÿÿ            üÿÿÿÿÿÿÿ¡            üÿÿÿÿÿÿÿÂ            üÿÿÿÿÿÿÿÕ            üÿÿÿÿÿÿÿã            üÿÿÿÿÿÿÿ            üÿÿÿÿÿÿÿ"            üÿÿÿÿÿÿÿ4            üÿÿÿÿÿÿÿF            üÿÿÿÿÿÿÿX            üÿÿÿÿÿÿÿe            üÿÿÿÿÿÿÿr            üÿÿÿÿÿÿÿ            üÿÿÿÿÿÿÿ‹            üÿÿÿÿÿÿÿ                       .symtab .strtab .shstrtab .rela.text .data .bss .rodata .comment .note.GNU-stack .note.gnu.property .rela.eh_frame                                                                                           @       ‘                                   @               È      ¸                          &                     Ñ                                     ,                     Ñ                                     1                     Ñ                                    9      0               à      ,                             B                                                           R                                                          j                     0      8                              e      @               €	                	                                       h      X                          	                      À                                                         ˜	      t                              ELF          >                    p          @     @   óúUH‰åHì   Hƒ$ Hƒì H‰½èïÿÿdH‹%(   H‰Eø1ÀHƒ½èïÿÿvH    H‰Çè    ¸   é©   H…ğïÿÿ¾   H‰Çè    H…ÀuH    H‰Çè    ¸   ëzH…ğïÿÿH‰Çè    H‰ÂH…ğïÿÿH‰Æ¿   è    H…ÀyH    H‰Çè    ¸   ë9º   H    H‰Æ¿   è    H…ÀyH    H‰Çè    ¸   ë¸    H‹UødH+%(   tè    ÉÃóúUH‰åHƒì@‰}ÜH‰uĞH‰UÈdH‹%(   H‰Eø1ÀHƒ}Èv%H    H‰Çè    ¸   H‹UødH+%(   t{ët‹EÜ‰EäHƒ}Ğ tEH‹EĞHƒÀH‹ H…Àt5H‹EĞHƒÀH‹ HMèº
+   H‰ÎH‰Çè    H‰EğH‹Eè¶ „ÀuH‹Eğ‰EäHƒ}Ğ tH‹EĞH‰Çè    è    ‹Eä‰Çè    è    ÉÃóúUH‰åHì°   H‰½XÿÿÿH‰µPÿÿÿdH‹%(   H‰Eø1ÀHƒ½PÿÿÿvH    H‰Çè    ¸   é}  H‹…XÿÿÿHƒÀH‹ H…ÀuH    H‰Çè    ¸   éQ  H‹…XÿÿÿHƒÀH‹ H•`ÿÿÿH‰ÖH‰Çè    …ÀtH    H‰Çè    ¸   é  ‹…xÿÿÿ% ğ  = €  u,º   H    H‰Æ¿   è    H…À‰Û   ¸   éÖ   ‹…xÿÿÿ% ğ  = @  u,º
+   H    H‰Æ¿   è    H…À‰   ¸   é˜   ‹…xÿÿÿ% ğ  =    u%º   H    H‰Æ¿   è    H…Àyc¸   ëa‹…xÿÿÿ% ğ  =   u%º   H    H‰Æ¿   è    H…Ày,¸   ë*º   H    H‰Æ¿   è    H…Ày¸   ë¸    H‹UødH+%(   tè    ÉÃóúUH‰åHì   Hƒ$ HìÀ   H‰½HïÿÿH‰µ@ïÿÿdH‹%(   H‰Eø1ÀH…ğïÿÿ¾   H‰Çè    H…ÀuH    H‰Çè    ¸   éõ  Hƒ½@ïÿÿvH    H‰Çè    ¸   éÒ  H‹…HïÿÿHƒÀH‹ H…Àu~H    H‰Çè    H‰…XïÿÿHƒ½Xïÿÿ u
+¸   é•  H…ğïÿÿº   H‰ÆH    H‰Çè    H‹…XïÿÿH‰Çè    …ÀyH    H‰Çè    ¸   éK  ¸    éA  H‹…HïÿÿHƒÀH‹ H    H‰ÖH‰Çè    …Àu~H    H‰Çè    H‰…PïÿÿHƒ½Pïÿÿ u
+¸   éó   H‹…PïÿÿH‰Çè    …ÀyH    H‰Çè    ¸   éÇ   H…ğïÿÿº   H‰ÆH    H‰Çè    ¸    éŸ   H‹…HïÿÿHƒÀH‹ H•`ïÿÿH‰ÖH‰Çè    …Àu‹…xïÿÿ% ğ  = @  tH    H‰Çè    ¸   ëSH…ğïÿÿº   H‰ÆH    H‰Çè    H‹…HïÿÿHƒÀH‹ H‰Çè    …ÀyH    H‰Çè    ¸   ë¸    H‹UødH+%(   tè    ÉÃpwd: too many arguments
+ getcwd write 
+ exit: too many arguments
+ ftype: too many arguments
+ Pas d'arguments ftype regular file
+ directory
+ symbolic link
+ named pipe
+ other
+ cd: too many arguments HOME OLDPWD chdir - stat  GCC: (Ubuntu 13.3.0-6ubuntu2~24.04) 13.3.0            GNU   À                 zR x               E†C    <       Í    E†CÄ     \       â   E†CÙ    |       u   E†Cl                             ñÿ                                                                                                     #                      *                      1                      7                      H           Í       S                      Z                      _                      m                      r     İ      â      x                      }                      ƒ     ¿      u      Š                      ‘                      ˜                                            ~                       internal_command.c mon_pwd perror getcwd strlen write __stack_chk_fail exit_shell strtol free clear_history exit ftype puts lstat mon_cd getenv setenv chdir strcmp    ;             üÿÿÿÿÿÿÿC             üÿÿÿÿÿÿÿa             üÿÿÿÿÿÿÿm                    u             üÿÿÿÿÿÿÿ‹             üÿÿÿÿÿÿÿ¢             üÿÿÿÿÿÿÿ®                    ¶             üÿÿÿÿÿÿÿÉ             "       Ö             üÿÿÿÿÿÿÿâ                    ê             üÿÿÿÿÿÿÿ
+         	   üÿÿÿÿÿÿÿ@            $       H            üÿÿÿÿÿÿÿš            üÿÿÿÿÿÿÿÃ            üÿÿÿÿÿÿÿÈ            üÿÿÿÿÿÿÿÒ            üÿÿÿÿÿÿÿ×         	   üÿÿÿÿÿÿÿ            >                   üÿÿÿÿÿÿÿB            Y       J            üÿÿÿÿÿÿÿt            üÿÿÿÿÿÿÿ            i       ‡            üÿÿÿÿÿÿÿ¯            o       ¼            üÿÿÿÿÿÿÿí            }       ú            üÿÿÿÿÿÿÿ+            ˆ       8            üÿÿÿÿÿÿÿb            —       o            üÿÿÿÿÿÿÿ‡            £       ”            üÿÿÿÿÿÿÿ¹         	   üÿÿÿÿÿÿÿ            üÿÿÿÿÿÿÿ                               üÿÿÿÿÿÿÿ6            ª       >            üÿÿÿÿÿÿÿb            Á       j            üÿÿÿÿÿÿÿ›            Æ       £            üÿÿÿÿÿÿÿ²            üÿÿÿÿÿÿÿ½            Í       Å            üÿÿÿÿÿÿÿî            Ó       ù            üÿÿÿÿÿÿÿ            Æ                   üÿÿÿÿÿÿÿ6            üÿÿÿÿÿÿÿA            Í       I            üÿÿÿÿÿÿÿi            Æ       q            üÿÿÿÿÿÿÿ›            üÿÿÿÿÿÿÿ¸            Õ       À            üÿÿÿÿÿÿÿİ            Æ       å            üÿÿÿÿÿÿÿû            üÿÿÿÿÿÿÿ            Í                   üÿÿÿÿÿÿÿ.         	   üÿÿÿÿÿÿÿ                      @                   `             İ      €             ¿       .symtab .strtab .shstrtab .rela.text .data .bss .rodata .comment .note.GNU-stack .note.gnu.property .rela.eh_frame                                                                                           @       4                                   @                      x                          &                     t                                     ,                     t                                     1                     t      Ş                              9      0               R      ,                             B                      ~                                     R                     €                                     j                            ˜                              e      @               ˜      `          	                                       8      @                          	                      x
+      ¥                                                    ø      t                              ELF          >                               @     @   óúUH‰åHƒì H‰}èH‰uàÇEüÿÿÿÿÇEğÿÿÿÿÇEô    ÇEø    H‹EèH    H‰ÖH‰Çè    …ÀuÇEğ   ÇEôÁ   ÇEø   é%  H‹EèH    H‰ÖH‰Çè    …ÀuÇEğ   ÇEôA  éø   H‹EèH    H‰ÖH‰Çè    …ÀuÇEğ   ÇEôA  éË   H‹EèH    H‰ÖH‰Çè    …ÀuÇEğ   ÇEôÁ   ÇEø   é—   H‹EèH    H‰ÖH‰Çè    …ÀuÇEğ   ÇEôA  ëmH‹EèH    H‰ÖH‰Çè    …ÀuÇEğ   ÇEôA  ëCH‹EèH    H‰ÖH‰Çè    …ÀuÇEğ    ÇEô    ëH    H‰Çè    ¸   é¤   ‹MôH‹Eàº¤  ‰ÎH‰Ç¸    è    ‰Eüƒ}ü y>ƒ}øu"è    ‹ ƒøuH    H‰Çè    ¸   ëXH    H‰Çè    ¸   ëB‹Uğ‹Eü‰Ö‰Çè    …Ày H    H‰Çè    ‹Eü‰Çè    ¸   ë‹Eü‰Çè    ¸    ÉÃ> >> >| 2> 2>> 2>| < all_redirection pipeline_run open dup2  GCC: (Ubuntu 13.3.0-6ubuntu2~24.04) 13.3.0           GNU   À                 zR x            /   E†C&                             ñÿ                                                                         /                             '                      .                      3                      D                      I                       redirections.c all_redirection strcmp perror open __errno_location dup2 close  7             üÿÿÿÿÿÿÿB             üÿÿÿÿÿÿÿk             şÿÿÿÿÿÿÿv             üÿÿÿÿÿÿÿ˜                    £             üÿÿÿÿÿÿÿÅ                    Ğ             üÿÿÿÿÿÿÿù                                üÿÿÿÿÿÿÿ#                   .            üÿÿÿÿÿÿÿM                   X            üÿÿÿÿÿÿÿs                   {            üÿÿÿÿÿÿÿ             üÿÿÿÿÿÿÿ´            üÿÿÿÿÿÿÿÂ            !       Ê            üÿÿÿÿÿÿÿØ            .       à            üÿÿÿÿÿÿÿö         	   üÿÿÿÿÿÿÿ            3       	            üÿÿÿÿÿÿÿ         
+   üÿÿÿÿÿÿÿ$         
+   üÿÿÿÿÿÿÿ                       .symtab .strtab .shstrtab .rela.text .data .bss .rodata .comment .note.GNU-stack .note.gnu.property .rela.eh_frame                                                                                           @       /                                   @               ˆ      ˆ                          &                     o                                     ,                     o                                     1                     o      <                              9      0               «      ,                             B                      ×                                     R                     Ø                                     j                     ø      8                              e      @                               	                                       0                                	                      8      O                                                    (      t                              ELF          >                               @     @   óúUH‰åHì`  H‰½¨üÿÿdH‹%(   H‰Eø1ÀÇ…°üÿÿ    éù  ‹…°üÿÿH˜HÅ    H‹…¨üÿÿHĞH‹ H    H‰ÖH‰Çè    …À…[  Ç…´üÿÿ    Ç…¸üÿÿ    ‹…°üÿÿH˜HÅ    H‹…¨üÿÿH‹…´üÿÿP‰•´üÿÿH‹H˜H‰”ÅĞüÿÿ‹…°üÿÿH˜HÅ    H‹…¨üÿÿHĞH‹ H    H‰ÖH‰Çè    …Àu	ƒ…¸üÿÿë:‹…°üÿÿH˜HÅ    H‹…¨üÿÿHĞH‹ H    H‰ÖH‰Çè    …Àuƒ­¸üÿÿƒ…°üÿÿƒ½¸üÿÿ y-H‹    H‰Áº<   ¾   H    H‰Çè    ¸ÿÿÿÿéï  ‹…°üÿÿH˜HÅ    H‹…¨üÿÿHĞH‹ H…ÀtDƒ½¸üÿÿ çşÿÿ‹…°üÿÿH˜HÅ    H‹…¨üÿÿHĞH‹ H    H‰ÖH‰Çè    …À…°şÿÿƒ½¸üÿÿ t-H‹    H‰Áº>   ¾   H    H‰Çè    ¸ÿÿÿÿéS  ‹…´üÿÿH˜HÇ„ÅĞüÿÿ    HÇ…Èüÿÿ    ë5H‹…ÈüÿÿH‹”ÅĞüÿÿH‹…ÈüÿÿH‰ÆH    H‰Ç¸    è    Hƒ…ÈüÿÿH‹…ÈüÿÿH‹„ÅĞüÿÿH…Àu·‹…´üÿÿHcĞH…ĞüÿÿH‰ÖH‰Çè    ‰…Äüÿÿƒ½Äüÿÿ „  H‹    ‹•ÄüÿÿH    H‰ÎH‰Ç¸    è    ég  Ç…¼üÿÿ    ë@‹…°üÿÿP‰•°üÿÿH˜HÅ    H‹…¨üÿÿH‹…¼üÿÿP‰•¼üÿÿH‹H˜H‰”ÅĞüÿÿ‹…°üÿÿH˜HÅ    H‹…¨üÿÿHĞH‹ H…Àt7‹…°üÿÿH˜HÅ    H‹…¨üÿÿHĞH‹ H    H‰ÖH‰Çè    …À…gÿÿÿ‹…¼üÿÿH˜HÇ„ÅĞüÿÿ    ‹…°üÿÿH˜HÅ    H‹…¨üÿÿHĞH‹ H…Àt:‹…°üÿÿH˜HÅ    H‹…¨üÿÿHĞH‹ H    H‰ÖH‰Çè    …Àuƒ…°üÿÿ‹…¼üÿÿHcĞH…ĞüÿÿH‰ÖH‰Çè    ‰…Àüÿÿƒ½Àüÿÿ t(H‹•ĞüÿÿH‹    ‹ÀüÿÿH5    H‰Ç¸    è    ‹…°üÿÿH˜HÅ    H‹…¨üÿÿHĞH‹ H…À…áûÿÿ¸    H‹UødH+%(   tè    ÉÃ  for { } ErreurÂ : accolade fermante '}' sans accolade ouvrante '{'.
+    ErreurÂ : accolades non Ã©quilibrÃ©es dans la commande 'for'.
+ args[%zu] = %s
+  Erreur lors de l'exÃ©cution du bloc 'for' avec le code %d
+ ;    Erreur lors de l'exÃ©cution de la commande '%s' avec le code %d
+  GCC: (Ubuntu 13.3.0-6ubuntu2~24.04) 13.3.0             GNU   À                 zR x            n   E†Ce                             ñÿ                                                                         n      $                      +                      2                      J                      9                      I                      Q                       commande_struct.c execute_sequence strcmp stderr fwrite execute_command fprintf __stack_chk_fail       T             üÿÿÿÿÿÿÿ_             üÿÿÿÿÿÿÿÖ                     á             üÿÿÿÿÿÿÿ                               üÿÿÿÿÿÿÿ?            üÿÿÿÿÿÿÿS                   [            üÿÿÿÿÿÿÿ¸                   Ã            üÿÿÿÿÿÿÿÛ            üÿÿÿÿÿÿÿï            D       ÷            üÿÿÿÿÿÿÿB            ƒ       O            üÿÿÿÿÿÿÿ†         	   üÿÿÿÿÿÿÿ             üÿÿÿÿÿÿÿ­            ”       ½         
+   üÿÿÿÿÿÿÿT            Ï       _            üÿÿÿÿÿÿÿÁ            Ï       Ì            üÿÿÿÿÿÿÿò         	   üÿÿÿÿÿÿÿ            üÿÿÿÿÿÿÿ            Ô       )         
+   üÿÿÿÿÿÿÿh            üÿÿÿÿÿÿÿ                       .symtab .strtab .shstrtab .rela.text .data .bss .rodata .comment .note.GNU-stack .note.gnu.property .rela.eh_frame                                                                                           @       n                                   @               Ø      ¸                          &                     ®                                     ,                     ®                                     1                     °                                   9      0               É      ,                             B                      õ                                     R                     ø                                     j                           8                              e      @               
+                	                                       P                                 	                      p      b                                                    ¨
+      t                              ELF          >                    h          @     @   óúUH‰åHƒìH‰}øH‹EøH    H‰ÖH‰Çè    …Àu
+¸    é‰   H‹EøH    H‰ÖH‰Çè    …Àu¸   ëhH‹EøH    H‰ÖH‰Çè    …Àu¸   ëGH‹EøH    H‰ÖH‰Çè    …Àu¸   ë&H‹EøH    H‰ÖH‰Çè    …Àu¸   ë¸   ÉÃóúUH‰åHƒì H‰}èH‰uàHƒ}à tH‹EèH‹ H…ÀuH    H‰Çè    ¸   éŞ   H‹EèH‹ H‰Çè    ‰Eüƒ}ü‡©   ‹EüH…    H    ‹H˜H    HĞ>ÿàH‹UàH‹EèH‰ÖH‰Çè    ‰    ë}H‹EàH‰Çè    ‰    ëiH‹UàH‹EèH‰ÖH‰Çè    ‰    ëNH‹UàH‹EèH‰ÖH‰Çè    ‰    ë3‹    H‹UàH‹MèH‰Î‰Çè    ‰    ëH‹EèH‰Çè    ‰    ‹    ÉÃóúUH‰åHƒì0H‰}èH‰uàH‰UØH‹EèH‰Çè    H‰EøH‹EøH9EØr)H‹EØHpH‹UèH‹EàH‰ÑH    H‰Ç¸    è    ë6H‹EøH+EØHPH‹EèHÂH‹EØHpH‹EàH‰ÑH    H‰Ç¸    è    ÉÃóúUH‰åHƒÄ€H‰}˜H‰u‰UŒH‰M€dH‹%(   H‰Eø1Àƒ}Œ u	H    ëH    H‰E°H    H‰E¸ƒ}ŒuHEÆH    ¾
+   H‰Ç¸    è    ë"‹UŒHEÆ‰ÑH    ¾
+   H‰Ç¸    è    HEÆH‰Çè    ‰Â¸   )Ğ‰E¬‹E¬HcĞHMĞH‹E€H‰ÎH‰Çè    L‹E¸H}ÆH‹U°H‹uH‹E˜H    QHMĞQM‰ÁI‰øH‰ÑH    H‰Ç¸    è    HƒÄH‹EødH+%(   tè    ÉÃóúUH‰åHƒì@H‰}ÈH‰uÀÇEØd   ÇEÜ    ‹EØH˜HÁàH‰Çè    H‰EèHƒ}è u#H    H‰Çè    º    ¾    ¿   è    H‹EÈH    H‰ÖH‰Çè    H‰Eàét  H‹EàH    H‰ÖH‰Çè    …Àu&‹EÜP‰UÜH˜HÅ    H‹EèHÂH‹EàH‰é³  H‹EàH    H‰ÖH‰Çè    …À„¤   H‹EàH    H‰ÖH‰Çè    …À„†   H‹EàH    H‰ÖH‰Çè    …ÀtlH‹EàH    H‰ÖH‰Çè    …ÀtRH‹EàH    H‰ÖH‰Çè    …Àt8H‹EàH    H‰ÖH‰Çè    …ÀtH‹EàH    H‰ÖH‰Çè    …À…Í   ƒ}Ü ~M‹EÜH˜HÁàHPøH‹EèHĞH‹ H    H‰ÖH‰Çè    …Àu H‹EèH‰Çè    º    ¾    ¿    è    H‹EàH‰EğH    H‰Æ¿    è    H‰EàHƒ}à u1H    H‰Çè    H‹EèH‰Çè    º    ¾    ¿   è    ëEHƒ}à t>H‹UàH‹EğH‰ÖH‰Çè    ‰    ë#‹EÜP‰UÜH˜HÅ    H‹EèHÂH‹EàH‰ë‹EÜ;EØ|aÑeØ‹EØH˜HÅ    H‹EèH‰ÖH‰Çè    H‰EøHƒ}ø u/H‹EèH‰Çè    H    H‰Çè    º    ¾    ¿   è    H‹EøH‰EèH    H‰Æ¿    è    H‰EàHƒ}à …ıÿÿ‹EÜH˜HÅ    H‹EèHĞHÇ     ‹EÜHcĞH‹EÀH‰H‹EèÉÃóúUH‰åHƒì H‰}èH‰uàHÇEø    ë8H‹EøHÅ    H‹EèHĞH‹ H    H‰ÖH‰Çè    …Àu¸   ëHƒEøH‹EøH;Eàr¾¸    ÉÃóúUH‰åHƒì H‰}èH‰uàHÇEø    ë8H‹EøHÅ    H‹EèHĞH‹ H    H‰ÖH‰Çè    …Àu¸   ëHƒEøH‹EøH;Eàr¾¸    ÉÃ  cd pwd ftype for exit   Erreur : aucune commande spÃ©cifiÃ©e.                           %s ...%s [32m [91m [34m SIG %d %s[%s]%s%s%s$  [00m Erreur d'allocation initiale   | < > >> 2> 2>> >| 2>| Erreur de syntaxe Erreur de rÃ©allocation ;  GCC: (Ubuntu 13.3.0-6ubuntu2~24.04) 13.3.0             GNU   À                 zR x            ¿    E†C¶     <           E†C    \       ”    E†C‹     |           E†C    œ       -   E†C$    ¼       g    E†C^     Ü       g    E†C^                              ñÿ                                                                                  	                                       '             ¿       8                      ?     ¿              O                      T                      [                      c                      i                      p                      {                      Œ     ß      ”                              §                      °     s             Â                      Ó     “      -      á                      è                      ï                      ô                                               À      g           '      g        shell.c result val_retour_redirection get_command_type strcmp execute_command puts mon_cd mon_pwd ftype my_for exit_shell commande_externe tronquer_repertoire strlen snprintf construire_prompt __stack_chk_fail parse_command malloc strtok free all_redirection realloc contains_pipe contains_pointVirgule              üÿÿÿÿÿÿÿ"             üÿÿÿÿÿÿÿ;             ÿÿÿÿÿÿÿÿF             üÿÿÿÿÿÿÿ\                    g             üÿÿÿÿÿÿÿ}             	       ˆ             üÿÿÿÿÿÿÿ                    ©             üÿÿÿÿÿÿÿé                    ñ          
+   üÿÿÿÿÿÿÿ
+            üÿÿÿÿÿÿÿ)            <       5            <       N            üÿÿÿÿÿÿÿT                    b            üÿÿÿÿÿÿÿh                    }            üÿÿÿÿÿÿÿƒ                    ˜            üÿÿÿÿÿÿÿ                    ¦                    ¸            üÿÿÿÿÿÿÿ¾                    Ì            üÿÿÿÿÿÿÿÒ                    Ù                    ÿ            üÿÿÿÿÿÿÿ'            T       4            üÿÿÿÿÿÿÿ_            W       l            üÿÿÿÿÿÿÿ¦            ]       ¯            e       º            m       Ï            u       á            üÿÿÿÿÿÿÿó            y                   üÿÿÿÿÿÿÿ            üÿÿÿÿÿÿÿ6            üÿÿÿÿÿÿÿQ            ‹       g            |       t            üÿÿÿÿÿÿÿ            üÿÿÿÿÿÿÿÂ            üÿÿÿÿÿÿÿÔ            “       Ü         
+   üÿÿÿÿÿÿÿğ            üÿÿÿÿÿÿÿû            °                   üÿÿÿÿÿÿÿ            ²       %            üÿÿÿÿÿÿÿZ            ´       e            üÿÿÿÿÿÿÿx            ¶       ƒ            üÿÿÿÿÿÿÿ–            ¸       ¡            üÿÿÿÿÿÿÿ°            »       »            üÿÿÿÿÿÿÿÊ            ¾       Õ            üÿÿÿÿÿÿÿä            Â       ï            üÿÿÿÿÿÿÿş            Å       	            üÿÿÿÿÿÿÿ5                   @            üÿÿÿÿÿÿÿP            üÿÿÿÿÿÿÿd            üÿÿÿÿÿÿÿs            °       €            üÿÿÿÿÿÿÿ’            É       š         
+   üÿÿÿÿÿÿÿ¦            üÿÿÿÿÿÿÿº            üÿÿÿÿÿÿÿÖ            üÿÿÿÿÿÿÿÜ            üÿÿÿÿÿÿÿ)            üÿÿÿÿÿÿÿ@            üÿÿÿÿÿÿÿG            Û       O         
+   üÿÿÿÿÿÿÿc            üÿÿÿÿÿÿÿr            °                   üÿÿÿÿÿÿÿ÷            ²                   üÿÿÿÿÿÿÿ^            ó       i            üÿÿÿÿÿÿÿ@             ?      D             ^      H             v      L             •      P             Ô      T             ¸                            @             ¿       `             ß      €             s                    “      À             À      à             '       .symtab .strtab .shstrtab .rela.text .data .bss .rela.rodata .comment .note.GNU-stack .note.gnu.property .rela.eh_frame                                                                                              @                                          @                                                &                     Î                                     ,                     Ğ                                    6                     Ğ      ù                              1      @               °                                 >      0               É      ,                             G                      õ                                     W                     ø                                     o                     	      ø                              j      @               @      ¨          
+                                       
+      Ğ                          	                      à      0                                                   è      y                              ELF          >                    ğ	          @     @   óúUH‰åSHìˆ  H‰½xüÿÿdH‹%(   H‰Eè1ÀH‰àH‰ÃÇ…¨üÿÿ    Ç…Œüÿÿ   Ç…üÿÿ    ëA‹…üÿÿH˜HÅ    H‹…xüÿÿHĞH‹ H    H‰ÖH‰Çè    …Àuƒ…Œüÿÿƒ…üÿÿ‹…üÿÿH˜HÅ    H‹…xüÿÿHĞH‹ H…Àu‹…ŒüÿÿƒèHcĞHƒêH‰•°üÿÿH˜HÅ    ¸   HƒèHĞ¾   º    H÷öHkÀH‰ÁHá ğÿÿH‰âH)ÊH9ÔtHì   HƒŒ$ø   ëéH‰Ââÿ  H)ÔH‰Ââÿ  H…Òt%ÿ  HƒèHàHƒ H‰àHƒÀHÁèHÁàH‰…¸üÿÿÇ…”üÿÿ    Ç…˜üÿÿ    éÚ  ‹…Œüÿÿƒè9…”üÿÿ}?‹…”üÿÿH˜HÅ    H‹…¸üÿÿHĞH‰Çè    …ÀyH    H‰Çè    ¸   éÌ  è    ‰…¬üÿÿƒ½¬üÿÿ …   ƒ½”üÿÿ ~"‹…”üÿÿPÿH‹…¸üÿÿHcÒ‹Ğ¾    ‰Çè    ‹…Œüÿÿƒè9…”üÿÿ} H‹…¸üÿÿ‹•”üÿÿHcÒ‹DĞ¾   ‰Çè    Ç…œüÿÿ    ë<H‹…¸üÿÿ‹•œüÿÿHcÒ‹Ğ‰Çè    H‹…¸üÿÿ‹•œüÿÿHcÒ‹DĞ‰Çè    ƒ…œüÿÿ‹…Œüÿÿƒè9…œüÿÿ|³Ç… üÿÿ    ë@‹…˜üÿÿP‰•˜üÿÿH˜HÅ    H‹…xüÿÿH‹… üÿÿP‰• üÿÿH‹H˜H‰”ÅÀüÿÿ‹…˜üÿÿH˜HÅ    H‹…xüÿÿHĞH‹ H…Àt7‹…˜üÿÿH˜HÅ    H‹…xüÿÿHĞH‹ H    H‰ÖH‰Çè    …À…gÿÿÿ‹… üÿÿH˜HÇ„ÅÀüÿÿ    H‹…ÀüÿÿH•ÀüÿÿH‰ÖH‰Çè    H    H‰Çè    ¿   è    ƒ½”üÿÿ ~D‹…”üÿÿPÿH‹…¸üÿÿHcÒ‹Ğ‰Çè    ‹…”üÿÿPÿH‹…¸üÿÿHcÒ‹DĞ‰Çè    ëƒ…˜üÿÿ‹…˜üÿÿH˜HÅ    H‹…xüÿÿHĞH‹ H…Àt3‹…˜üÿÿH˜HÅ    H‹…xüÿÿHĞH‹ H    H‰ÖH‰Çè    …Àu¤‹…˜üÿÿH˜HÅ    H‹…xüÿÿHĞH‹ H…Àtƒ…˜üÿÿƒ…”üÿÿ‹…”üÿÿ;…ŒüÿÿŒıÿÿÇ…¤üÿÿ    ë¿    è    ƒ…¤üÿÿ‹…¤üÿÿ;…Œüÿÿ|á¸    H‰ÜH‹UèdH+%(   tè    H‹]øÉÃ| pipe execvp  GCC: (Ubuntu 13.3.0-6ubuntu2~24.04) 13.3.0          GNU   À                 zR x  $          ¦   E†CHƒ•                                  ñÿ                                                                         ¦                            &                      +                      2                      7                      <                      B                      I                      N                      S                       pipelines.c execute_pipelines strcmp pipe perror fork dup2 close execvp exit wait __stack_chk_fail     l             üÿÿÿÿÿÿÿw             üÿÿÿÿÿÿÿœ            üÿÿÿÿÿÿÿ§            şÿÿÿÿÿÿÿ¯            üÿÿÿÿÿÿÿ¾            üÿÿÿÿÿÿÿü         	   üÿÿÿÿÿÿÿ-         	   üÿÿÿÿÿÿÿS         
+   üÿÿÿÿÿÿÿn         
+   üÿÿÿÿÿÿÿ            üÿÿÿÿÿÿÿ#            üÿÿÿÿÿÿÿX            üÿÿÿÿÿÿÿ_                   g            üÿÿÿÿÿÿÿq            üÿÿÿÿÿÿÿ—         
+   üÿÿÿÿÿÿÿµ         
+   üÿÿÿÿÿÿÿ            üÿÿÿÿÿÿÿ            üÿÿÿÿÿÿÿk            üÿÿÿÿÿÿÿœ            üÿÿÿÿÿÿÿ                       .symtab .strtab .shstrtab .rela.text .data .bss .rodata .comment .note.GNU-stack .note.gnu.property .rela.eh_frame                                                                                           @       ¦                                   @               P                                &                     æ                                     ,                     æ                                     1                     æ                                    9      0               ô      ,                             B                                                            R                                                           j                     @      @                              e      @               `	                	                                       €      h                          	                      è      d                                                    x	      t                              #include <stdio.h>
+
+
+#ifndef INTERNAL_COMMAND_H
+#define INTERNAL_COMMAND_H
+
+int mon_pwd(); // affiche le chemin du rÃ©pertoire courant
+void exit_shell(int result,char **arguments); // quitte le shell
+int ftype(char **ref,size_t taille); // affiche le type d'un fichier
+int mon_cd(char **arguments,size_t taille);  // change le rÃ©pertoire courant
+
+#endif
+#ifndef COMMANDE_STRUCT_H
+#define COMMANDE_STRUCT_H
+
+int execute_sequence(char **cmd); // Fonction qui exÃ©cute une commande externe
+
+#endif
+#ifndef PIPELINES_H
+#define PIPELINES_H
+
+int execute_pipelines(char **cmd);
+
+#endif#include <stdio.h>
+
+
+#ifndef ITERATIVE_COMMAND_H
+#define ITERATIVE_COMMAND_H
+
+
+int verif_arguments(char **arguments, size_t taille); //verifie si les arguments sont corrects
+char **recuperation_option(char **arguments, size_t taille,int *index );
+int my_for(char **arguments, size_t taille); //fonction qui execute la commande for
+
+
+#endif
+#ifndef REDIRECTION_H
+#define REDIRECTION_H
+
+
+int out_redirection(char *output);
+int fout_redirection(char *foutput);
+int input_redirection(char *input);
+int append_redirection(char *append);
+int error_out_redirection(char *error);
+int error_fout_redirection(char *ferror);
+int error_append_redirection(char *error_append);
+int all_redirection(char *symb, char *file);
+
+#endif#ifndef EXTERNAL_COMMAND_H
+#define EXTERNAL_COMMAND_H
+
+#define BUFFER_SIZE 100 // Taille du buffer pour la lecture des commandes externes
+
+int commande_externe(char **ref); // Fonction qui exÃ©cute une commande externe
+
+
+#endif
+#include <stdio.h>
+
+
+#ifndef SHELL_H // Si la macro SHELL_H n'est pas dÃ©finie
+#define SHELL_H // On la dÃ©finit de maniÃ¨re Ã  ce que le fichier ne soit pas inclus plusieurs fois
+
+
+
+
+
+
+#define ANSI_GREEN "\001\033[32m\002" // \001 et \002 sont utilisÃ©s pour Ã©viter des problÃ¨mes de coloration du texte
+#define ANSI_RED "\001\033[91m\002" // Couleur rouge
+#define ANSI_BLUE "\001\033[34m\002" // Couleur bleue
+#define ANSI_CYAN "\001\033[36m\002" // Couleur cyan
+#define ANSI_RESET "\001\033[00m\002" // RÃ©initialisation de la couleur du texte
+
+// DÃ©finition des commandes
+typedef enum {
+    CD,
+    PWD,
+    FTYPE,
+    FOR,
+    EXTERNE,
+    EXIT
+    
+} AllCommands; // EnumÃ©ration des commandes possibles
+
+AllCommands get_command_type(const char *command); // Fonction qui retourne le type de commande
+int execute_command(char **arguments, size_t taille); // Fonction qui exÃ©cute la commande
+
+void tronquer_repertoire(const char *cwd, char *output, size_t max_len); // Fonction qui tronque le chemin du rÃ©pertoire courant
+void construire_prompt(char *prompt, size_t taille, int last_status, const char *cwd); // Fonction qui construit le prompt
+char **parse_command(char *command, size_t *taille); // Fonction qui parse la commande
+int contains_pipe(char **args, size_t taille); // Fonction qui vÃ©rifie si la commande contient un pipe
+
+
+
+
+#endif
