@@ -19,6 +19,7 @@ SRCS = $(SRC_DIR)/main.c \
        $(SRC_DIR)/redirections.c \
        $(SRC_DIR)/pipelines.c \
        $(SRC_DIR)/commande_struct.c \
+       $(SRC_DIR)/options_for.c \
        $(SRC_DIR)/shell.c 
        
 

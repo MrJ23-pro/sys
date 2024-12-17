@@ -55,7 +55,7 @@ int execute_command(char **arguments, size_t taille)
 {
     if (taille == 0 || arguments[0] == NULL) // Si il n'y a pas de commande->Erreur
     {
-        printf("Erreur : aucune commande spécifiée.\n");
+        perror("Erreur : aucune commande spécifiée.");
         return 1;
     }
 
