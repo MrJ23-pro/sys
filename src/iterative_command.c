@@ -138,10 +138,12 @@ int process_directory_entry(char **arguments, size_t taille, size_t index, char 
     int result;
     if (contains_pointVirgule(tableau, j + 1) && strcmp(tableau[0], "for") != 0)
     {
+      
         result = execute_sequence(tableau);
     }
     else
     {
+
         result = execute_command(tableau, j + 1);
     }
 
@@ -162,7 +164,9 @@ int process_directory_entry(char **arguments, size_t taille, size_t index, char 
 int iterate_directory(char **arguments, size_t taille, size_t index, 
                      char **tableau, size_t j, ForOptions *options, char *current_dir)
 {
+    
     DIR *dirp = opendir(current_dir ? current_dir : arguments[3]);
+
     if (dirp == NULL)
     {
         perror("Erreur lors de l'ouverture du répertoire");
@@ -193,25 +197,7 @@ int iterate_directory(char **arguments, size_t taille, size_t index,
 
         struct stat st;
         if (lstat(path, &st) == -1)
-            continue;
-
-      
-        // Vérification de l'extension (-e)
-        if (options->opt_e) {
-            char *dot = strrchr(entry->d_name, '.');
-            if (!dot || strcmp(dot + 1, options->opt_e) != 0)
-                continue;
-            
-            // Tronquer l'extension pour la variable F
-            *dot = '\0';
-            char *dynamic_path = strdup(path);
-            *dot = '.';  // Restaurer le point
-            if (!dynamic_path) {
-                perror("Erreur d'allocation mémoire");
-                continue;
-            }
-        }
-
+            continue;      
         char *dynamic_path = strdup(path);
         if (!dynamic_path) {
             perror("Erreur d'allocation mémoire");
@@ -232,6 +218,40 @@ if (options->opt_t) {
         (options->opt_t == 'p' && !S_ISFIFO(st.st_mode)))
         continue;
 }
+
+  if (options->opt_e) {
+    int len = strlen(options->opt_e);
+    char *dot = strrchr(entry->d_name, '.');
+    if (!dot || strcmp(dot + 1, options->opt_e) != 0)
+        continue;
+
+    // Tronquer l'extension pour la variable F
+  
+    int len_dot = strlen(dot);
+    int newlen = strlen(dynamic_path) - len_dot;
+
+    // Allouer de la mémoire pour la nouvelle chaîne tronquée
+    char *new_dynamic_path = malloc(newlen + 1);
+    if (!new_dynamic_path) {
+        perror("Erreur d'allocation mémoire");
+        continue;
+    }
+
+    // Copier la partie de la chaîne sans l'extension
+    strncpy(new_dynamic_path, dynamic_path, newlen);
+    new_dynamic_path[newlen] = '\0';  // Ajouter le caractère nul de fin
+
+    free(dynamic_path);  // Libérer l'ancienne mémoire
+    dynamic_path = new_dynamic_path;  // Mettre à jour le pointeur
+
+
+
+    if (!dynamic_path) {
+        perror("Erreur d'allocation mémoire");
+        continue;
+    }
+}
+
 
         // Traitement du fichier courant
         result = process_directory_entry(arguments, taille, index, 
