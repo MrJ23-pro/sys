@@ -195,15 +195,7 @@ int iterate_directory(char **arguments, size_t taille, size_t index,
         if (lstat(path, &st) == -1)
             continue;
 
-        // Vérification du type de fichier (-t)
-        if (options->opt_t) {
-            if ((options->opt_t == 'f' && !S_ISREG(st.st_mode)) ||
-                (options->opt_t == 'd' && !S_ISDIR(st.st_mode)) ||
-                (options->opt_t == 'l' && !S_ISLNK(st.st_mode)) ||
-                (options->opt_t == 'p' && !S_ISFIFO(st.st_mode)))
-                continue;
-        }
-
+      
         // Vérification de l'extension (-e)
         if (options->opt_e) {
             char *dot = strrchr(entry->d_name, '.');
@@ -226,13 +218,20 @@ int iterate_directory(char **arguments, size_t taille, size_t index,
             continue;
         }
 
-        // Traitement récursif (-r)
-        if (options->opt_r && S_ISDIR(st.st_mode)) {
-            result = iterate_directory(arguments, taille, index, 
-                                    tableau, j, options, path);
-            if (result != 0)
-                break;
-        }
+      if (S_ISDIR(st.st_mode) && options->opt_r) {
+    result = iterate_directory(arguments, taille, index, tableau, j, options, path);
+    if (result != 0)
+        break;
+}
+
+// Ensuite, vérifiez le type de fichier
+if (options->opt_t) {
+    if ((options->opt_t == 'f' && !S_ISREG(st.st_mode)) ||
+        (options->opt_t == 'd' && !S_ISDIR(st.st_mode)) ||
+        (options->opt_t == 'l' && !S_ISLNK(st.st_mode)) ||
+        (options->opt_t == 'p' && !S_ISFIFO(st.st_mode)))
+        continue;
+}
 
         // Traitement du fichier courant
         result = process_directory_entry(arguments, taille, index, 
