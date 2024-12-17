@@ -12,35 +12,56 @@
 #include <fcntl.h>
 #include <sys/wait.h>
 #include "commande_struct.h"
-#include "options_for.h"
+
+#include <stdbool.h>
 
 
+typedef struct {
+    bool opt_A;           // Option -A (inclure fichiers cachés)
+    bool opt_r;           // Option -r (récursif)
+    char *opt_e;         // Option -e (extension)
+    char opt_t;          // Option -t (type de fichier)
+    int opt_p;           // Option -p (parallèle)
+} ForOptions;
 
-// Vérifie si les arguments sont corrects
+
+// Vérifie si les arguments sont corrects et détermine l'index
 int verif_arguments(char **arguments, size_t taille)
 {
-    if (taille < 8) // 8 car il faut au moins 8 arguments pour la commande for->Erreur
+    if (taille < 8) // Vérifie qu'il y a assez d'arguments
     {
-        printf("erreur ici\n");
-        perror("taille");
+        fprintf(stderr, "Erreur : nombre d'arguments insuffisant.\n");
         return 1;
-    }
-    size_t index = verif_option(arguments);
-    if (strcmp(arguments[2], "in") == 0 && strcmp(arguments[4], "{") == 0 && strcmp(arguments[taille - 1], "}") == 0) // Si les arguments ne sont pas corrects->Erreur
-    {
-        return 5;
     }
 
-    else if (strcmp(arguments[2], "in") == 0 && strcmp(arguments[index], "{") == 0 && strcmp(arguments[taille - 1], "}") == 0)
+    // Vérifie la syntaxe de base : "for ... in { ... }"
+    if (strcmp(arguments[2], "in") != 0 || strcmp(arguments[taille - 1], "}") != 0)
     {
-        index = index + 1;
-        return index;
-    }
-    else
-    {
+        fprintf(stderr, "Erreur : syntaxe invalide.\n");
         return 1;
     }
+
+    // Recherche de l'index où '{' apparaît
+    size_t index = 0;
+    for (size_t i = 3; i < taille; i++)
+    {
+        if (strcmp(arguments[i], "{") == 0)
+        {
+            index = i + 1; // Position après '{'
+            break;
+        }
+    }
+
+    // Si '{' n'a pas été trouvé
+    if (index == 0 || index >= taille - 1)
+    {
+        fprintf(stderr, "Erreur : '{' manquant ou mal placé.\n");
+        return 1;
+    }
+
+    return index; // Retourne l'index où les éléments commencent
 }
+
 
 // Récupère les options de la commande
 char **recuperation_option(char **arguments, size_t taille, size_t *index, int indexArgument)
@@ -68,58 +89,203 @@ char **recuperation_option(char **arguments, size_t taille, size_t *index, int i
         return tableau; // On retourne le tableau
     }
 }
-// Fonction qui exécute la commande for
 
-int my_for (char **arguments , size_t taille ){
+int process_directory_entry(char **arguments, size_t taille, size_t index, char *dynamic_path, char **tableau, size_t j)
+{
+    char first_char = '\0';
 
-    int result = 0;
-    if (taille == 0 || arguments[0] == NULL) // Si il n'y a pas de commande->Erreur
+    for (size_t i = index; i < taille - 1; i++)
     {
-        perror("Erreur : aucune commande spécifiée.\n");
-        return 1;
+        char *arg = strdup(arguments[i]);
+        char *pos;
+
+        while ((pos = strchr(arg, '$')) != NULL && *(pos + 1) != '\0')
+        {
+            if (first_char == '\0')
+            {
+                first_char = *(pos + 1);
+            }
+
+            if (*(pos + 1) == first_char)
+            {
+                char *new_arg = malloc(PATH_MAX);
+                if (new_arg == NULL)
+                {
+                    perror("Erreur d'allocation mémoire");
+                    free(arg);
+                    return 1;
+                }
+
+                strncpy(new_arg, arg, pos - arg);
+                new_arg[pos - arg] = '\0';
+                strcat(new_arg, dynamic_path);
+                strcat(new_arg, pos + 2);
+                free(arg);
+                arg = new_arg;
+            }
+            else
+            {
+                break;
+            }
+        }
+
+        tableau[i - index] = strdup(arg);
+        free(arg);
     }
 
-    AllOptions option = get_option(arguments[4]); // Sinon ecuperer le type de la commande
-    // Switch pour executer la bonne commande
-    switch (option)
+    tableau[j + 1] = NULL;
+
+    int result;
+    if (contains_pointVirgule(tableau, j + 1) && strcmp(tableau[0], "for") != 0)
     {
-    case r:
-       // return mon_r(arguments, taille);
-       result= mon_A(arguments, taille);
+        result = execute_sequence(tableau);
+    }
+    else
+    {
+        result = execute_command(tableau, j + 1);
+    }
 
-  
-        break;
-    case A:
+    if (result != 0)
+    {
+        perror("Erreur lors de l'exécution de la commande\n");
+    }
 
-        result= mon_A(arguments, taille);
-    
-        break;
-    case e:
-        //return mon_e(arguments, taille);
-       
-        break;
-    case t:
-        //return mon_t(arguments, taille);
-        
-        break;
-    case p:
-       // return mon_p(arguments, taille);
-   
-        break;
-    case s_o:
-
-        result= sans_opt(arguments, taille);
-        break;
-
-    default:
-    result=1;
-        break;
+    for (size_t i = 0; i < j; i++)
+    {
+        free(tableau[i]);
     }
 
     return result;
-    
-
-
 }
+
+
+int iterate_directory(char **arguments, size_t taille, size_t index, 
+                     char **tableau, size_t j, ForOptions *options, char *current_dir)
+{
+    DIR *dirp = opendir(current_dir ? current_dir : arguments[3]);
+    if (dirp == NULL)
+    {
+        perror("Erreur lors de l'ouverture du répertoire");
+        return 1;
+    }
+
+    struct dirent *entry;
+    char path[PATH_MAX];
+    int result = 0;
+    
+    while ((entry = readdir(dirp)) != NULL)
+    {
+        // Vérification du nom (. et ..)
+        if (strcmp(entry->d_name, ".") == 0 || strcmp(entry->d_name, "..") == 0)
+            continue;
+
+        // Gestion de l'option -A (fichiers cachés)
+        if (!options->opt_A && entry->d_name[0] == '.')
+            continue;
+
+        // Construction du chemin complet
+        if (snprintf(path, sizeof(path), "%s/%s", 
+            current_dir ? current_dir : arguments[3], entry->d_name) >= PATH_MAX)
+        {
+            perror("Chemin trop long");
+            continue;
+        }
+
+        struct stat st;
+        if (lstat(path, &st) == -1)
+            continue;
+
+        // Vérification du type de fichier (-t)
+        if (options->opt_t) {
+            if ((options->opt_t == 'f' && !S_ISREG(st.st_mode)) ||
+                (options->opt_t == 'd' && !S_ISDIR(st.st_mode)) ||
+                (options->opt_t == 'l' && !S_ISLNK(st.st_mode)) ||
+                (options->opt_t == 'p' && !S_ISFIFO(st.st_mode)))
+                continue;
+        }
+
+        // Vérification de l'extension (-e)
+        if (options->opt_e) {
+            char *dot = strrchr(entry->d_name, '.');
+            if (!dot || strcmp(dot + 1, options->opt_e) != 0)
+                continue;
+            
+            // Tronquer l'extension pour la variable F
+            *dot = '\0';
+            char *dynamic_path = strdup(path);
+            *dot = '.';  // Restaurer le point
+            if (!dynamic_path) {
+                perror("Erreur d'allocation mémoire");
+                continue;
+            }
+        }
+
+        char *dynamic_path = strdup(path);
+        if (!dynamic_path) {
+            perror("Erreur d'allocation mémoire");
+            continue;
+        }
+
+        // Traitement récursif (-r)
+        if (options->opt_r && S_ISDIR(st.st_mode)) {
+            result = iterate_directory(arguments, taille, index, 
+                                    tableau, j, options, path);
+            if (result != 0)
+                break;
+        }
+
+        // Traitement du fichier courant
+        result = process_directory_entry(arguments, taille, index, 
+                                       dynamic_path, tableau, j);
+        free(dynamic_path);
+
+        if (result != 0)
+            break;
+    }
+
+    closedir(dirp);
+    return result;
+}
+
+
+// Fonction qui exécute la commande for
+int my_for(char **arguments, size_t taille)
+{
+    ForOptions options = {false, false, NULL, 0, 0};
+    
+   int index = verif_arguments(arguments, taille);
+   if (index == 1){
+         return 1;
+   }
+  
+    // Analyser les options
+    for (size_t i = 4; i < taille - 1; i++) {
+        if (strcmp(arguments[i], "-A") == 0)
+            options.opt_A = true;
+        else if (strcmp(arguments[i], "-r") == 0)
+            options.opt_r = true;
+        else if (strcmp(arguments[i], "-e") == 0 && i + 1 < taille - 1)
+            options.opt_e = arguments[++i];
+        else if (strcmp(arguments[i], "-t") == 0 && i + 1 < taille - 1)
+            options.opt_t = arguments[++i][0];
+        else if (strcmp(arguments[i], "-p") == 0 && i + 1 < taille - 1)
+            options.opt_p = atoi(arguments[++i]);
+    }
+     size_t j = 0;
+    char **tableau = recuperation_option(arguments, taille, &j, index);
+    if (tableau == NULL){
+        perror("tableau NULL");
+        return 1;
+    }
+
+    int result = iterate_directory(arguments, taille, index, tableau, j, &options, NULL);
+
+ 
+    free(tableau);
+    return result;
+}
+
+
+
     
 
