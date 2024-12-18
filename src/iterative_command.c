@@ -84,7 +84,11 @@ char **recuperation_option(char **arguments, size_t taille, size_t *index, int i
         {
             tableau[j++] = arguments[i];
         }
-        *index = j;     // On met à jour l'index
+        *index = j; // On met à jour l'index
+        // for (size_t i = 0; i < j; i++)
+        // {
+        //     printf("tableau[%zu] = %s\n", i, tableau[i]);
+        // }
         return tableau; // On retourne le tableau
     }
 }
@@ -136,15 +140,16 @@ int process_directory_entry(char **arguments, size_t taille, size_t index, char 
 
     int result;
 
-    // IfCommand if_cmd;
-    // if (parse_if_command(tableau, taille, &if_cmd))
-    // {
-    //     result = execute_if_command(&if_cmd);
-    //     free_if_command(&if_cmd);
-    // }
+    IfCommand if_cmd;
+    
+    if (parse_if_command(tableau, taille, &if_cmd))
+    {
 
-   // else
-     if (contains_pointVirgule(tableau, j + 1) && strcmp(tableau[0], "for") != 0)
+        result = execute_if_command(&if_cmd);
+        free_if_command(&if_cmd);
+    }
+
+    else if (contains_pointVirgule(tableau, j + 1) && strcmp(tableau[0], "for") != 0)
     {
 
         result = execute_sequence(tableau);
@@ -218,7 +223,7 @@ int iterate_directory(char **arguments, size_t taille, size_t index,
         if (S_ISDIR(st.st_mode) && options->opt_r)
         {
             result = iterate_directory(arguments, taille, index, tableau, j, options, dynamic_path);
-              if (result > max_return_value) // Mettre à jour le maximum
+            if (result > max_return_value) // Mettre à jour le maximum
                 max_return_value = result;
             if (result != 0)
                 break;
@@ -281,7 +286,6 @@ int iterate_directory(char **arguments, size_t taille, size_t index,
         free(dynamic_path);
         if (result > max_return_value) // Mettre à jour le maximum
             max_return_value = result;
-
     }
 
     closedir(dirp);
