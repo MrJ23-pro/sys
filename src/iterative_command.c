@@ -283,33 +283,37 @@ int iterate_directory(char **arguments, size_t taille, size_t index,
 // Fonction qui exécute la commande for
 int my_for(char **arguments, size_t taille)
 {
-    for (size_t i = 0; i < taille; i++)
-    {
-        // printf("arguments[%zu] = %s\n", i, arguments[i]);
-    }
-    ForOptions options = {false, false, NULL, 0, 0};
+
+     ForOptions options = {false, false, NULL, 0, 0};
+
     
    int index = verif_arguments(arguments, taille);
    if (index == 1){
          return 1;
    }
   
-    // Analyser les options
-    for (size_t i = 4; i < taille - 1; i++) {
-        if (strcmp(arguments[i], "-A") == 0)
-            options.opt_A = true;
-        else if (strcmp(arguments[i], "-r") == 0)
-            options.opt_r = true;
-        else if (strcmp(arguments[i], "-e") == 0 && i + 1 < taille - 1)
-            options.opt_e = arguments[++i];
-        else if (strcmp(arguments[i], "-t") == 0 && i + 1 < taille - 1){
-            options.opt_t = arguments[++i][0];
-            // printf("options.opt_t : %c\n", options.opt_t);
-            break;
-        }
-        else if (strcmp(arguments[i], "-p") == 0 && i + 1 < taille - 1)
-            options.opt_p = atoi(arguments[++i]);
+  
+for (size_t i = 4; i < taille - 1; i++) {
+    if (strcmp(arguments[i], "{") == 0) {
+        // Arrêtez l'analyse des options à l'apparition de `{`
+        break;
     }
+    if (strcmp(arguments[i], "-A") == 0) {
+        options.opt_A = true;
+    } else if (strcmp(arguments[i], "-r") == 0) {
+        options.opt_r = true;
+    } else if (strcmp(arguments[i], "-e") == 0 && i + 1 < taille - 1) {
+        options.opt_e = arguments[++i];
+    } else if (strcmp(arguments[i], "-t") == 0 && i + 1 < taille - 1) {
+        options.opt_t = arguments[++i][0];
+    } else if (strcmp(arguments[i], "-p") == 0 && i + 1 < taille - 1) {
+        options.opt_p = atoi(arguments[++i]);
+    } else {
+        fprintf(stderr, "Option inconnue ou mal placée : %s\n", arguments[i]);
+        return 1;
+    }
+}
+
      size_t j = 0;
     char **tableau = recuperation_option(arguments, taille, &j, index);
     if (tableau == NULL){
