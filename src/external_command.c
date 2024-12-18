@@ -19,7 +19,7 @@ int commande_externe(char **ref)
     if (pid == 0) // Si on est dans le processus fils
     {
 
-        execvp(ref[0], ref);              // On exécute la commande externe
+        execvp(ref[0], ref);              // On exécute la commande externed
           // On affiche la commande
         perror("execvp");                 // Si l'exécution a échoué, on affiche un message d'erreur
         exit_shell(EXIT_FAILURE, ref, 0); // On sort du shell
