@@ -69,7 +69,7 @@ int execute_sequence(char **cmd)
             // Gérer les erreurs éventuelles
             if (result != 0)
             {
-                fprintf(stderr, "Erreur lors de l'exécution du bloc 'for' avec le code %d\n", result);
+                return result;
             }
         }
         else
@@ -98,9 +98,7 @@ int execute_sequence(char **cmd)
             // Gérer les erreurs éventuelles
             if (result != 0)
             {
-                fprintf(stderr, "Erreur lors de l'exécution de la commande '%s' avec le code %d\n",
-                        args[0], result);
-            }
+                return result;            }
         }
     }
 
