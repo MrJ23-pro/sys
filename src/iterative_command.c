@@ -187,6 +187,8 @@ int iterate_directory(char **arguments, size_t taille, size_t index,
         if (!options->opt_A && entry->d_name[0] == '.')
             continue;
 
+        // Ensuite, vérifiez le type de fichier
+     
         // Construction du chemin complet
         if (snprintf(path, sizeof(path), "%s/%s", 
             current_dir ? current_dir : arguments[3], entry->d_name) >= PATH_MAX)
@@ -194,30 +196,41 @@ int iterate_directory(char **arguments, size_t taille, size_t index,
             perror("Chemin trop long");
             continue;
         }
-
-        struct stat st;
-        if (lstat(path, &st) == -1)
-            continue;      
         char *dynamic_path = strdup(path);
         if (!dynamic_path) {
             perror("Erreur d'allocation mémoire");
             continue;
         }
 
-      if (S_ISDIR(st.st_mode) && options->opt_r) {
-    result = iterate_directory(arguments, taille, index, tableau, j, options, path);
-    if (result != 0)
-        break;
-}
+        struct stat st;
+        if (lstat(dynamic_path, &st) == -1)
+            continue;      
 
-// Ensuite, vérifiez le type de fichier
-if (options->opt_t) {
-    if ((options->opt_t == 'f' && !S_ISREG(st.st_mode)) ||
-        (options->opt_t == 'd' && !S_ISDIR(st.st_mode)) ||
-        (options->opt_t == 'l' && !S_ISLNK(st.st_mode)) ||
-        (options->opt_t == 'p' && !S_ISFIFO(st.st_mode)))
-        continue;
+        
+
+      if (S_ISDIR(st.st_mode) && options->opt_r) {
+        result = iterate_directory(arguments, taille, index, tableau, j, options, dynamic_path);
+        if (result != 0)
+            break;
 }
+   if (options->opt_t) {
+            // if(options->opt_t == 'd'){
+            //     printf("je suis dans directory \n");
+            // }
+            
+            //print otpions
+            //  printf("options->opt_t : %c\n", options->opt_t);
+            if ((options->opt_t == 'f' && entry->d_type != DT_REG) ||
+                (options->opt_t == 'd' && entry->d_type != DT_DIR) ||
+                (options->opt_t == 'l' && entry->d_type != DT_LNK) ||
+                (options->opt_t == 'p' && entry->d_type != DT_FIFO) ){
+                    // printf("type de fichier : %d\n", entry->d_type);
+                     continue;
+
+                }
+               
+        }
+
 
   if (options->opt_e) {
     int len = strlen(options->opt_e);
@@ -228,7 +241,7 @@ if (options->opt_t) {
     // Tronquer l'extension pour la variable F
   
     int len_dot = strlen(dot);
-    int newlen = strlen(dynamic_path) - len_dot;
+    int newlen = strlen(path) - len_dot;
 
     // Allouer de la mémoire pour la nouvelle chaîne tronquée
     char *new_dynamic_path = malloc(newlen + 1);
@@ -270,6 +283,10 @@ if (options->opt_t) {
 // Fonction qui exécute la commande for
 int my_for(char **arguments, size_t taille)
 {
+    for (size_t i = 0; i < taille; i++)
+    {
+        // printf("arguments[%zu] = %s\n", i, arguments[i]);
+    }
     ForOptions options = {false, false, NULL, 0, 0};
     
    int index = verif_arguments(arguments, taille);
@@ -285,8 +302,11 @@ int my_for(char **arguments, size_t taille)
             options.opt_r = true;
         else if (strcmp(arguments[i], "-e") == 0 && i + 1 < taille - 1)
             options.opt_e = arguments[++i];
-        else if (strcmp(arguments[i], "-t") == 0 && i + 1 < taille - 1)
+        else if (strcmp(arguments[i], "-t") == 0 && i + 1 < taille - 1){
             options.opt_t = arguments[++i][0];
+            // printf("options.opt_t : %c\n", options.opt_t);
+            break;
+        }
         else if (strcmp(arguments[i], "-p") == 0 && i + 1 < taille - 1)
             options.opt_p = atoi(arguments[++i]);
     }
