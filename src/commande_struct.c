@@ -10,6 +10,7 @@
 
 int execute_sequence(char **cmd)
 {
+    int result=0;
     int current_cmd = 0; // Commande courante
 
     while (cmd[current_cmd] != NULL)
@@ -64,7 +65,7 @@ int execute_sequence(char **cmd)
             // }
 
             // Appeler la fonction execute_command pour exécuter le bloc complet
-            int result = execute_command(args, arg_index);
+             result = execute_command(args, arg_index);
 
             // Gérer les erreurs éventuelles
             if (result != 0)
@@ -93,14 +94,20 @@ int execute_sequence(char **cmd)
             }
 
             // Appeler la fonction execute_command pour gérer la commande
-            int result = execute_command(args, arg_index);
+            //   for (size_t k = 0; args[k] != NULL; k++)
+            // {
+            //     printf("args[%zu] = %s\n", k, args[k]);
+            // }
+            result = execute_command(args, arg_index);
+           // printf("%d sssssssssssssss\n", result);
 
             // Gérer les erreurs éventuelles
-            if (result != 0)
-            {
-                return result;            }
+            // if (result != 0)
+            // {
+            //     return result;
+            // }
         }
     }
 
-    return 0;
+    return result;
 }
