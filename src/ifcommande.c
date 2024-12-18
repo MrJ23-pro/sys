@@ -105,6 +105,9 @@ int parse_if_command(char **arguments, size_t taille, IfCommand *if_cmd) {
         return 0;
     }
     for (size_t i = 1; i <= test_end; i++) {
+        // if (arguments[i]=='[' || arguments[i]==']'){
+        //     continue;
+        // }
         if_cmd->test_command[i - 1] = strdup(arguments[i]);
     }
     //print test_command
@@ -124,9 +127,9 @@ int parse_if_command(char **arguments, size_t taille, IfCommand *if_cmd) {
     }
     if_cmd->true_command[true_cmd_idx] = NULL;
     if_cmd->true_size = true_cmd_idx;
-     for(size_t i = 0; i < true_cmd_idx; i++){
-        printf("%s\n", if_cmd->true_command[i]);
-    }
+    //  for(size_t i = 0; i < true_cmd_idx; i++){
+    //     printf("%s\n", if_cmd->true_command[i]);
+    // }
 
     if (else_start > 0 && else_end > 0) {
         if_cmd->false_command = malloc((else_end - else_start + 2) * sizeof(char *));
@@ -135,6 +138,9 @@ int parse_if_command(char **arguments, size_t taille, IfCommand *if_cmd) {
             if_cmd->false_command[false_cmd_idx++] = strdup(arguments[i]);
         }
         if_cmd->false_command[false_cmd_idx] = NULL;
+    //        for(size_t i = 0; i < false_cmd_idx; i++){
+    //     printf("%s\n", if_cmd->false_command[i]);
+    // }
         if_cmd->false_size = false_cmd_idx;
     }
 
@@ -143,8 +149,11 @@ int parse_if_command(char **arguments, size_t taille, IfCommand *if_cmd) {
 
 // Fonction pour exécuter une instruction if
 int execute_if_command(IfCommand *if_cmd) {
-    int test_result = execute_command(if_cmd->test_command, if_cmd->test_size);
 
+    //          for(size_t i = 0; i < if_cmd->test_size; i++){
+    //     printf("%s\n", if_cmd->test_command[i]);
+    // }
+    int test_result = execute_command(if_cmd->test_command, if_cmd->test_size);
     if (test_result == 0) {
         if (contains_pointVirgule(if_cmd->true_command, if_cmd->true_size)) {
             return execute_sequence(if_cmd->true_command);

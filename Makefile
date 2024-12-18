@@ -46,7 +46,7 @@ $(EXEC): $(OBJS)
 
 # ** Compilation des fichiers objets dans bin/ **
 $(BIN_DIR)/%.o: $(SRC_DIR)/%.c $(HEADERS) | $(BIN_DIR)
-	$(CC) $(CFLAGS) -c $< -o $@
+	$(CC) $(CFLAGS) -c $< -g -o $@
 
 # ** Création du répertoire bin/ s'il n'existe pas **
 $(BIN_DIR):

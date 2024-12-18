@@ -141,10 +141,13 @@ int process_directory_entry(char **arguments, size_t taille, size_t index, char 
     int result;
 
     IfCommand if_cmd;
-    
-    if (parse_if_command(tableau, taille, &if_cmd))
-    {
 
+    if (parse_if_command(tableau, j+1, &if_cmd))
+    {
+        //              for(size_t i = 0; i < if_cmd.false_size; i++){
+        //     printf("%s\n", if_cmd.false_command[i]);
+        // }
+       
         result = execute_if_command(&if_cmd);
         free_if_command(&if_cmd);
     }
