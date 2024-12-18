@@ -147,6 +147,7 @@ char **parse_command(char *command, size_t *taille)
     token = strtok(command, " ");
     while (token != NULL)
     { // Tant que le token n'est pas NULL
+    
         if (strcmp(token, "|") == 0)
         {                            // Si le token est un pipe
             tokens[index++] = token; // On l'ajoute au tableau de tokens

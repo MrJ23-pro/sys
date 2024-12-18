@@ -12,6 +12,7 @@
 #include "redirection.h"
 #include "pipelines.h"
 #include "commande_struct.h"
+#include "ifcommande.h"
 
 extern int val_retour_redirection;
 
@@ -59,7 +60,13 @@ int main()
         val_retour_redirection = 0;
         char **argumentstest = parse_command(commande, &taille); // On parse la commande
 
-        if (contains_pointVirgule(argumentstest, taille) == 2)
+
+        IfCommand if_cmd;
+            if (parse_if_command(argumentstest, taille, &if_cmd)) {
+             result = execute_if_command(&if_cmd);
+             free_if_command(&if_cmd);
+        } else 
+         if (contains_pointVirgule(argumentstest, taille) == 2)
         {
             result = execute_sequence(argumentstest);
         }

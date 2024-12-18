@@ -19,6 +19,7 @@ SRCS = $(SRC_DIR)/main.c \
        $(SRC_DIR)/redirections.c \
        $(SRC_DIR)/pipelines.c \
        $(SRC_DIR)/commande_struct.c \
+       $(SRC_DIR)/ifcommande.c \
        $(SRC_DIR)/shell.c 
        
 
@@ -29,6 +30,7 @@ HEADERS = $(INC_DIR)/internal_command.h \
           $(INC_DIR)/redirection.h \
           $(INC_DIR)/pipelines.h \
           $(INC_DIR)/commande_struct.h \
+          $(INC_DIR)/ifcommande.h \
           $(INC_DIR)/shell.h 
           
 
