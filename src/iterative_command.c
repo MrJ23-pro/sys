@@ -71,26 +71,20 @@ char **recuperation_option(char **arguments, size_t taille, size_t *index, int i
         perror("tableau NULL");
         return NULL;
     }
-    if (contains_pointVirgule(arguments, taille) == 2)
+
+    tableau[0] = arguments[indexArgument]; // On récupère la commande
+    size_t j = 1;
+    int k = indexArgument + 1;
+    for (size_t i = k; i < taille - 2; i++) // On récupère les options
     {
-        return NULL;
+        tableau[j++] = arguments[i];
     }
-    else
-    {
-        tableau[0] = arguments[indexArgument]; // On récupère la commande
-        size_t j = 1;
-        int k = indexArgument + 1;
-        for (size_t i = k; i < taille - 2; i++) // On récupère les options
-        {
-            tableau[j++] = arguments[i];
-        }
-        *index = j; // On met à jour l'index
-        // for (size_t i = 0; i < j; i++)
-        // {
-        //     printf("tableau[%zu] = %s\n", i, tableau[i]);
-        // }
-        return tableau; // On retourne le tableau
-    }
+    *index = j; // On met à jour l'index
+    // for (size_t i = 0; i < j; i++)
+    // {
+    //     printf("tableau[%zu] = %s\n", i, tableau[i]);
+    // }
+    return tableau; // On retourne le tableau
 }
 
 int process_directory_entry(char **arguments, size_t taille, size_t index, char *dynamic_path, char **tableau, size_t j)
@@ -100,8 +94,14 @@ int process_directory_entry(char **arguments, size_t taille, size_t index, char 
     for (size_t i = index; i < taille - 1; i++)
     {
         char *arg = strdup(arguments[i]);
-        char *pos;
 
+        if (arg == NULL)
+        {
+            perror("Erreur d'allocation mémoire");
+            return 1; // Gérer l'échec d'allocation
+        }
+
+        char *pos;
         while ((pos = strchr(arg, '$')) != NULL && *(pos + 1) != '\0')
         {
             if (first_char == '\0')
@@ -123,57 +123,45 @@ int process_directory_entry(char **arguments, size_t taille, size_t index, char 
                 new_arg[pos - arg] = '\0';
                 strcat(new_arg, dynamic_path);
                 strcat(new_arg, pos + 2);
-                free(arg);
-                arg = new_arg;
+                free(arg);     // Libérer l'ancien arg
+                arg = new_arg; // Mettre à jour arg avec le nouveau
             }
             else
             {
-                break;
+                break; // Sortir de la boucle si les caractères ne correspondent pas
             }
         }
 
-        tableau[i - index] = strdup(arg);
-        free(arg);
+        tableau[i - index] = arg; // pas besoin de strdup ici si arg est déjà dupliqué
     }
 
     tableau[j + 1] = NULL;
 
     int result;
-
     IfCommand if_cmd;
 
-    if (parse_if_command(tableau, j+1, &if_cmd))
+    if (parse_if_command(tableau, j + 1, &if_cmd))
     {
-        //              for(size_t i = 0; i < if_cmd.false_size; i++){
-        //     printf("%s\n", if_cmd.false_command[i]);
-        // }
-       
         result = execute_if_command(&if_cmd);
-        free_if_command(&if_cmd);
+        free_if_command(&if_cmd); // Libérer les ressources de if_cmd
     }
-
     else if (contains_pointVirgule(tableau, j + 1) && strcmp(tableau[0], "for") != 0)
     {
-
         result = execute_sequence(tableau);
     }
     else
     {
-
         result = execute_command(tableau, j + 1);
     }
 
-    // if (result != 0)
-    // {
-    //     return result;
-    // }
+    // Libérer la mémoire des arguments dans tableau
 
-    for (size_t i = 0; i < j; i++)
+    for (size_t i = 0; i < j + 1; i++)
     {
         free(tableau[i]);
     }
 
-    return result;
+    return result; // Retourner le résultat de l'exécution
 }
 
 int iterate_directory(char **arguments, size_t taille, size_t index,
@@ -221,7 +209,10 @@ int iterate_directory(char **arguments, size_t taille, size_t index,
 
         struct stat st;
         if (lstat(dynamic_path, &st) == -1)
+        {
+            free(dynamic_path);
             continue;
+        }
 
         if (S_ISDIR(st.st_mode) && options->opt_r)
         {
@@ -229,7 +220,10 @@ int iterate_directory(char **arguments, size_t taille, size_t index,
             if (result > max_return_value) // Mettre à jour le maximum
                 max_return_value = result;
             if (result != 0)
+            {
+                free(dynamic_path);
                 break;
+            }
         }
         if (options->opt_t)
         {
@@ -245,6 +239,7 @@ int iterate_directory(char **arguments, size_t taille, size_t index,
                 (options->opt_t == 'p' && entry->d_type != DT_FIFO))
             {
                 // printf("type de fichier : %d\n", entry->d_type);
+                free(dynamic_path);
                 continue;
             }
         }
@@ -254,7 +249,10 @@ int iterate_directory(char **arguments, size_t taille, size_t index,
             int len = strlen(options->opt_e);
             char *dot = strrchr(entry->d_name, '.');
             if (!dot || strcmp(dot + 1, options->opt_e) != 0)
+            {
+                free(dynamic_path);
                 continue;
+            }
 
             // Tronquer l'extension pour la variable F
 
@@ -266,6 +264,8 @@ int iterate_directory(char **arguments, size_t taille, size_t index,
             if (!new_dynamic_path)
             {
                 perror("Erreur d'allocation mémoire");
+
+                free(dynamic_path);
                 continue;
             }
 
