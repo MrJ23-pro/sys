@@ -14,7 +14,6 @@
 #include "commande_struct.h"
 #include "ifcommande.h"
 
-
 extern int val_retour_redirection; // Variable pour stocker le resultat de la redirection
 
 int main()
@@ -22,8 +21,8 @@ int main()
     char prompt[1080]; // Initialise le prompt
     char cwd[1024];    // Initialise le cwd
     char *commande;    // Initialise la commande
-    int result = 0;     // Initialise le résultat
-    size_t taille = 0;  // Initialise la taille
+    int result = 0;    // Initialise le résultat
+    size_t taille = 0; // Initialise la taille
 
     // Boucle infinie pour le prompt
     while (1)
@@ -61,39 +60,16 @@ int main()
         val_retour_redirection = 0;
         char **argumentstest = parse_command(commande, &taille); // On parse la commande
 
-        
-             IfCommand if_cmd;
-    // On vérifie si la commande est une instruction if 
-            if (parse_if_command(argumentstest, taille, &if_cmd)) {
-            
-             result = execute_if_command(&if_cmd);
-             free_if_command(&if_cmd);
-        } else 
-
-        // On vérifie si la commande contient un point virgule ou non
-         if (contains_pointVirgule(argumentstest, taille) == 2)
+        // On vérifie si la commande contient une redirection ou non
+        if (val_retour_redirection != 1)
         {
-            result = execute_sequence(argumentstest);
-        }
-
-        // On vérifie si la commande contient un pipe ou non
-        else if (contains_pipe(argumentstest, taille)==2)
-        {
-
-            result = execute_pipelines(argumentstest);
+            result = execute_command(argumentstest, taille);
         }
         else
         {
-            // On vérifie si la commande contient une redirection ou non
-            if (val_retour_redirection != 1)
-            {
-                result = execute_command(argumentstest, taille);
-            }
-            else
-            {
-                result = 1;
-            }
+            result = 1;
         }
+
         free(argumentstest); // On libère la mémoire
         dup2(old_in, 0);
         dup2(old_out, 1); // On redirige la sortie standard

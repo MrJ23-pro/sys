@@ -132,27 +132,26 @@ int parse_if_command(char **arguments, size_t taille, IfCommand *if_cmd) {
 */
 
 
-int execute_if_command(IfCommand *if_cmd) {
-
-    // Exécuter la commande de test
+// Fonction pour exécuter une commande conditionnelle en fonction d'un test
+int execute_if_command(IfCommand *if_cmd)
+{
+    // Exécute la commande de test et récupère le résultat
     int test_result = execute_command(if_cmd->test_command, if_cmd->test_size);
-    //Si la commande de test a réussi
-    if (test_result == 0) {
-       
-        if (contains_pointVirgule(if_cmd->true_command, if_cmd->true_size)) {
-            return execute_sequence(if_cmd->true_command);
-        }
+
+    // Si le résultat du test est 0, exécute la commande "true_command"
+    if (test_result == 0)
+    {
         return execute_command(if_cmd->true_command, if_cmd->true_size);
-    } else if (if_cmd->false_command != NULL) {
-        if (contains_pointVirgule(if_cmd->false_command, if_cmd->false_size)) {
-            return execute_sequence(if_cmd->false_command);
-        }
+    }
+    // Sinon, si "false_command" n'est pas NULL, exécute "false_command"
+    else if (if_cmd->false_command != NULL)
+    {
         return execute_command(if_cmd->false_command, if_cmd->false_size);
     }
 
+    // Retourne 0 par défaut si aucune commande "false_command" n'est exécutée
     return 0;
 }
-
 /*
     Fonction pour libérer la mémoire d'une structure IfCommand
     

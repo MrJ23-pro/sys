@@ -17,7 +17,8 @@
 #include "iterative_command.h"
 #include "redirection.h"
 #include "pipelines.h"
-
+#include "ifcommande.h"
+#include "commande_struct.h"
 // Variable pour stocker le resultat de la redirection
 int val_retour_redirection = 0;
 
@@ -44,6 +45,9 @@ AllCommands get_command_type(const char *command)
     {
         return EXIT;
     }
+    else if (strcmp(command, "if") == 0){
+        return IF;
+    }  
     else // Sinon la commande est externe
     {
         return EXTERNE;
@@ -53,43 +57,72 @@ AllCommands get_command_type(const char *command)
 static int result = 0; // Variable pour stocker le resultat de la commande
 
 // Fonction pour executer la commande
+// Fonction pour exécuter une commande avec ses arguments
 int execute_command(char **arguments, size_t taille)
 {
-    if (taille == 0 || arguments[0] == NULL) // Si il n'y a pas de commande->Erreur
+    // Vérifie si aucune commande n'a été spécifiée
+    if (taille == 0 || arguments[0] == NULL)
     {
         perror("Erreur : aucune commande spécifiée.");
         return 1;
     }
 
-    AllCommands cmd_type = get_command_type(arguments[0]); // Sinon ecuperer le type de la commande
+   
 
-    // Switch pour executer la bonne commande
-    switch (cmd_type)
+    // Si la commande contient un point-virgule, exécute une séquence de commandes
+    if (contains_pointVirgule(arguments, taille) && (strcmp(arguments[0], "for")) != 0 && (strcmp(arguments[0], "if")) != 0)
     {
-    case CD:
-        result = mon_cd(arguments, taille);
-        break;
-    case PWD:
-        result = mon_pwd(taille);
-        break;
-    case FTYPE:
-        result = ftype(arguments, taille);
-        break;
-    case FOR:
-        result = my_for(arguments, taille);
-        break;
-    case EXIT:
-        result = exit_shell(result, arguments, taille);
-        break;
-    case EXTERNE:
-    default:
-        result = commande_externe(arguments);
-        break;
+        result = execute_sequence(arguments);
+    }
+    // Si la commande contient un pipe, exécute les pipelines
+    else if (contains_pipe(arguments, taille) && (strcmp(arguments[0], "for")) != 0 && (strcmp(arguments[0], "if")) != 0)
+    {
+        result = execute_pipelines(arguments);
+    }
+    else
+    {
+        // Récupère le type de la commande
+        AllCommands cmd_type = get_command_type(arguments[0]);
+
+        // Exécute la commande en fonction de son type
+        switch (cmd_type)
+        {
+        case CD:
+            result = mon_cd(arguments, taille);
+            break;
+        case PWD:
+            result = mon_pwd(taille);
+            break;
+        case FTYPE:
+            result = ftype(arguments, taille);
+            break;
+        case FOR:
+            result = my_for(arguments, taille);
+            break;
+        case EXIT:
+            result = exit_shell(result, arguments, taille);
+            break;
+        case IF:
+            IfCommand if_cmd;
+
+            // Analyse et exécute la commande conditionnelle "if"
+            if (parse_if_command(arguments, taille, &if_cmd))
+            {
+                result = execute_if_command(&if_cmd);
+                free_if_command(&if_cmd);
+            }
+            break;
+        case EXTERNE:
+        default:
+            // Exécute une commande externe
+            result = commande_externe(arguments);
+            break;
+        }
     }
 
-    return result; // Retourner le resultat de la commande
+    // Retourne le résultat de la commande
+    return result;
 }
-
 // Fonction pour tronquer un repertoire
 void tronquer_repertoire(const char *cwd, char *output, size_t max_len)
 {
@@ -237,3 +270,4 @@ int contains_pointVirgule(char **args, size_t taille)
     }
     return 0;
 }
+

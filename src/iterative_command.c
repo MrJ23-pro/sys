@@ -71,7 +71,7 @@ char **recuperation_option(char **arguments, size_t taille, size_t *index, int i
     {
         tableau[j++] = arguments[i];
     }
-    *index = j; // On met à jour l'index
+    *index = j;     // On met à jour l'index
     return tableau; // On retourne le tableau
 }
 
@@ -81,7 +81,7 @@ char **recuperation_option(char **arguments, size_t taille, size_t *index, int i
     -> Récupère les options
     -> Ouvre le répertoire
     -> Itère sur les entrées du répertoire
-    -> Exécute les commandes 
+    -> Exécute les commandes
 */
 int process_directory_entry(char **arguments, size_t taille, size_t index, char *dynamic_path, char **tableau, size_t j)
 {
@@ -129,32 +129,14 @@ int process_directory_entry(char **arguments, size_t taille, size_t index, char 
             }
         }
 
-        tableau[i - index] = arg; 
+        tableau[i - index] = arg;
     }
 
     tableau[j + 1] = NULL;
 
     int result;
-    IfCommand if_cmd;
 
-
-    if (parse_if_command(tableau, j + 1, &if_cmd))
-    {
-        result = execute_if_command(&if_cmd);
-        free_if_command(&if_cmd); // Libérer les ressources de if_cmd
-    }
-    else if (contains_pointVirgule(tableau, j + 1) && strcmp(tableau[0], "for") != 0)
-    {
-        result = execute_sequence(tableau);
-    }
-    else if (contains_pipe(tableau, j + 1))
-    {
-        result = execute_pipelines(tableau);
-    }
-    else
-    {
-        result = execute_command(tableau, j + 1);
-    }
+    result = execute_command(tableau, j + 1);
 
     // Libérer la mémoire des arguments dans tableau
 
@@ -176,8 +158,8 @@ int process_directory_entry(char **arguments, size_t taille, size_t index, char 
     -> Traite le fichier courant
     -> Met à jour le maximum
 */
-int iterate_directory(char **arguments, size_t taille, size_t index,char **tableau, size_t j, ForOptions *options, char *current_dir)
-    {
+int iterate_directory(char **arguments, size_t taille, size_t index, char **tableau, size_t j, ForOptions *options, char *current_dir)
+{
 
     DIR *dirp = opendir(current_dir ? current_dir : arguments[3]);
 
@@ -223,7 +205,7 @@ int iterate_directory(char **arguments, size_t taille, size_t index,char **table
             continue;
         }
 
-        //Option r
+        // Option r
         if (S_ISDIR(st.st_mode) && options->opt_r)
         {
 
@@ -236,22 +218,22 @@ int iterate_directory(char **arguments, size_t taille, size_t index,char **table
                 break;
             }
         }
-        //option R
+        // option R
         if (options->opt_t)
         {
-         
+
             if ((options->opt_t == 'f' && entry->d_type != DT_REG) ||
                 (options->opt_t == 'd' && entry->d_type != DT_DIR) ||
                 (options->opt_t == 'l' && entry->d_type != DT_LNK) ||
                 (options->opt_t == 'p' && entry->d_type != DT_FIFO))
             {
-              
+
                 free(dynamic_path);
                 continue;
             }
         }
 
-        //option e
+        // option e
         if (options->opt_e)
         {
             int len = strlen(options->opt_e);

@@ -22,7 +22,8 @@ typedef enum {
     FTYPE,
     FOR,
     EXTERNE,
-    EXIT
+    EXIT,
+    IF
     
 } AllCommands; // Enumération des commandes possibles
 
