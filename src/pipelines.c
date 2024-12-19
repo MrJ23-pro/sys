@@ -9,7 +9,6 @@
 int execute_pipelines(char **cmd)
 {
     // Compter le nombre de commandes (séparées par des pipes)
-   // int cmd_start = 0; 
     int cmd_count = 1; // Nombre de commandes
     for (int i = 0; cmd[i] != NULL; i++) { // Parcourir les arguments
         if (strcmp(cmd[i], "|") == 0) { // Si on trouve
@@ -47,7 +46,6 @@ int execute_pipelines(char **cmd)
                 close(pipes[i][0]);
                 close(pipes[i][1]);
             }
- 
             // On construit la commande à exécuter
             char *args[BUFFER_SIZE];
             int arg_index = 0; // Indice de l'argument courant

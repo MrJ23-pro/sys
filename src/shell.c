@@ -108,7 +108,6 @@ void construire_prompt(char *prompt, size_t taille, int last_status, const char 
     char truncated_cwd[31]; // Initilisation du repertoire tronqué
     const char *status_color = last_status == 0 ? ANSI_GREEN : ANSI_RED; // Couleur du status
     const char *dir_color = ANSI_BLUE; // Couleur du repertoire
-
     char status[10];
     if (last_status == 6.)
     {
@@ -119,7 +118,6 @@ void construire_prompt(char *prompt, size_t taille, int last_status, const char 
         snprintf(status, sizeof(status), "%d", last_status);
     }
     int limite_visible = 30 - (int)(strlen(status) + 4); // Limite du repertoire visible
-
     tronquer_repertoire(cwd, truncated_cwd, limite_visible); // Limiter le répertoire à 30 - taille fixe restante
 
     snprintf(prompt, taille, "%s[%s]%s%s%s$ ",

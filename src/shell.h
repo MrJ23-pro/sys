@@ -22,7 +22,6 @@ typedef enum {
 
 AllCommands get_command_type(const char *command);  // Fonction qui retourne le type de la commande
 int execute_command(char **arguments, size_t taille);  // Fonction qui exécute la commande
-
 void tronquer_repertoire(const char *cwd, char *output, size_t max_len);  // Fonction qui tronque le chemin du répertoire courant
 void construire_prompt(char *prompt, size_t taille, int last_status, const char *cwd);  // Fonction qui construit le prompt
 char **parse_command(char *command, size_t *taille);  // Fonction qui parse la commande
