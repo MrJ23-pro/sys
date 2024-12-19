@@ -14,12 +14,11 @@
 
 // Vérifie si les arguments sont corrects pour la commande "for"
 int verif_arguments(char **arguments, size_t taille) {
-    if (taille < 8) {  // Vérifie qu'il y a assez d'arguments
+    if (taille < 8) {
         fprintf(stderr, "Erreur : nombre d'arguments insuffisant.\n");
         return 1;
     }
 
-    // Vérifie la syntaxe de base : "for ... in { ... }"
     if (strcmp(arguments[2], "in") != 0 || strcmp(arguments[taille - 1], "}") != 0) {
         fprintf(stderr, "Erreur : syntaxe invalide.\n");
         return 1;
@@ -28,7 +27,7 @@ int verif_arguments(char **arguments, size_t taille) {
     size_t index = 0;
     for (size_t i = 3; i < taille; i++) {
         if (strcmp(arguments[i], "{") == 0) {
-            index = i + 1;  // Position après '{'
+            index = i + 1;
             break;
         }
     }
@@ -48,17 +47,18 @@ char **recuperation_option(char **arguments, size_t taille, size_t *index, int i
         perror("tableau NULL");
         return NULL;
     }
-    tableau[0] = arguments[indexArgument];  // On récupère la commande après "in"
+
+    tableau[0] = arguments[indexArgument];  // Récupère la commande après "in"
     size_t j = 1;
-    int k = indexArgument + 1;
-    for (size_t i = k; i < taille - 2; i++) {
+
+    for (size_t i = indexArgument + 1; i < taille - 2; i++) {
         tableau[j++] = arguments[i];
     }
     *index = j;
     return tableau;
 }
 
-// Fonction pour exécuter la commande
+// Fonction qui exécute la commande
 int execute_command(char **arguments, size_t taille) {
     if (taille == 0 || arguments[0] == NULL) {
         printf("Erreur : aucune commande spécifiée.\n");
@@ -68,9 +68,9 @@ int execute_command(char **arguments, size_t taille) {
     pid_t pid = fork();
     if (pid == 0) {
         execvp(arguments[0], arguments);
-        exit(1);  // Si execvp échoue, on quitte avec un code d'erreur
+        exit(1);
     } else if (pid > 0) {
-        waitpid(pid, NULL, 0);  // Attendre la fin du processus enfant
+        waitpid(pid, NULL, 0);
     } else {
         perror("Erreur lors de fork");
         return -1;
