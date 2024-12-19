@@ -84,18 +84,18 @@ int executer_commandes_structures(char **arguments, size_t taille) {
 
     while (i < taille) {
         if (strcmp(arguments[i], ";") == 0) {
-            command[j] = NULL;  // Terminer la commande actuelle
-            if (execute_command(command) == -1) return -1;  // Exécuter la commande et vérifier l'exécution
-            j = 0;  // Réinitialiser l'index pour la prochaine commande
+            command[j] = NULL;  
+            if (execute_command(command) == -1) return -1;  
+            j = 0;  
         } else {
-            command[j++] = arguments[i];  // Ajouter l'argument à la commande en cours
+            command[j++] = arguments[i];  
         }
         i++;
     }
 
-    // Exécuter la dernière commande s'il y en a une
+   
     if (j > 0) {
-        command[j] = NULL;  // Terminer la commande finale
+        command[j] = NULL;  
         if (execute_command(command) == -1) return -1;
     }
 
