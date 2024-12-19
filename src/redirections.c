@@ -61,7 +61,7 @@ int all_redirection(char *symb, char *file)
     }
 
     // Ouverture du fichier avec les flags appropriés
-    fd = open(file, flags, 0644);  // Changé les permissions à 0644
+    fd = open(file, flags, 0664);  // Changé les permissions à 0644
     if (fd < 0) {
         if (exl == 1 && errno == EEXIST) {
             perror("pipeline_run");
