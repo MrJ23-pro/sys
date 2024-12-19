@@ -56,6 +56,7 @@ int execute_pipelines(char **cmd)
             }
             args[arg_index] = NULL; // On termine la commande par NULL
 
+            // On exécute la commande
             execvp(args[0], args); // On exécute la commande
             perror("execvp");
             exit(1);

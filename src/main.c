@@ -72,7 +72,7 @@ int main()
         }
 
         // On vérifie si la commande contient un pipe ou non
-        else if (contains_pipe(argumentstest, taille))
+        else if (contains_pipe(argumentstest, taille)==2)
         {
 
             result = execute_pipelines(argumentstest);

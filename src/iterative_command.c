@@ -14,6 +14,7 @@
 #include "commande_struct.h"
 #include "ifcommande.h"
 #include "iterative_command.h"
+#include "pipelines.h"
 
 #include <stdbool.h>
 
@@ -138,6 +139,10 @@ int process_directory_entry(char **arguments, size_t taille, size_t index, char 
     else if (contains_pointVirgule(tableau, j + 1) && strcmp(tableau[0], "for") != 0)
     {
         result = execute_sequence(tableau);
+    }
+    else if (contains_pipe(tableau, j + 1))
+    {
+        result = execute_pipelines(tableau);
     }
     else
     {
