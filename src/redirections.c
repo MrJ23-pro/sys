@@ -71,8 +71,8 @@ int all_redirection(char *symb, char *file)
     return 1;
     }
 
-// Redirection vers le descripteur souhaité
-if (dup2(fd, sortie) < 0) {
+    // Redirection vers le descripteur souhaité
+    if (dup2(fd, sortie) < 0) {
     perror("dup2");
     close(fd);
     return 1;

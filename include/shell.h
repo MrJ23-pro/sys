@@ -33,6 +33,7 @@ void tronquer_repertoire(const char *cwd, char *output, size_t max_len); // Fonc
 void construire_prompt(char *prompt, size_t taille, int last_status, const char *cwd); // Fonction qui construit le prompt
 char **parse_command(char *command, size_t *taille); // Fonction qui parse la commande
 int contains_pipe(char **args, size_t taille); // Fonction qui vérifie si la commande contient un pipe
+int contains_pointVirgule(char **args, size_t taille); // Fonction qui vérifie si la commande contient un point-virgule
 
 
 

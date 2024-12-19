@@ -15,7 +15,7 @@ typedef struct {
 } IfCommand;
 
 // Fonction pour vérifier si c'est une instruction if
-bool is_if_statement(char **arguments, size_t taille);
+bool is_if_statement(char **arguments, size_t taille) ;
 
 // Fonction pour parser complètement l'instruction if
 int parse_if_command(char **arguments, size_t taille, IfCommand *if_cmd);

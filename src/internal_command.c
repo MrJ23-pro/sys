@@ -77,7 +77,7 @@ int exit_shell(int result, char **arguments,size_t taille)
 
 // Fonction qui permet d'afficher le contenu du répertoire courant
 int ftype(char **ref, size_t taille)
-{
+    {
     if (taille > 2) // Si la taille est supérieure à 2
     {
         perror("ftype: too many arguments\n"); // Affichage d'un message d'erreur

@@ -13,17 +13,9 @@
 #include <sys/wait.h>
 #include "commande_struct.h"
 #include "ifcommande.h"
+#include "iterative_command.h"
 
 #include <stdbool.h>
-
-typedef struct
-{
-    bool opt_A;  // Option -A (inclure fichiers cachés)
-    bool opt_r;  // Option -r (récursif)
-    char *opt_e; // Option -e (extension)
-    char opt_t;  // Option -t (type de fichier)
-    int opt_p;   // Option -p (parallèle)
-} ForOptions;
 
 // Vérifie si les arguments sont corrects et détermine l'index
 int verif_arguments(char **arguments, size_t taille)
@@ -61,7 +53,6 @@ int verif_arguments(char **arguments, size_t taille)
 
     return index; // Retourne l'index où les éléments commencent
 }
-
 // Récupère les options de la commande
 char **recuperation_option(char **arguments, size_t taille, size_t *index, int indexArgument)
 {
@@ -86,7 +77,6 @@ char **recuperation_option(char **arguments, size_t taille, size_t *index, int i
     // }
     return tableau; // On retourne le tableau
 }
-
 int process_directory_entry(char **arguments, size_t taille, size_t index, char *dynamic_path, char **tableau, size_t j)
 {
     char first_char = '\0';
@@ -163,10 +153,8 @@ int process_directory_entry(char **arguments, size_t taille, size_t index, char 
 
     return result; // Retourner le résultat de l'exécution
 }
-
-int iterate_directory(char **arguments, size_t taille, size_t index,
-                      char **tableau, size_t j, ForOptions *options, char *current_dir)
-{
+int iterate_directory(char **arguments, size_t taille, size_t index,char **tableau, size_t j, ForOptions *options, char *current_dir)
+    {
 
     DIR *dirp = opendir(current_dir ? current_dir : arguments[3]);
 
@@ -294,7 +282,6 @@ int iterate_directory(char **arguments, size_t taille, size_t index,
     closedir(dirp);
     return max_return_value;
 }
-
 // Fonction qui exécute la commande for
 int my_for(char **arguments, size_t taille)
 {
