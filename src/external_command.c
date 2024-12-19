@@ -18,7 +18,7 @@ int commande_externe(char **ref)
 
     if (pid == 0) // Si on est dans le processus fils
     {
-
+        //printf("sssssssssss %s\n",*ref);
         execvp(ref[0], ref);              // On exécute la commande externed
           // On affiche la commande
         perror("execvp");                 // Si l'exécution a échoué, on affiche un message d'erreur

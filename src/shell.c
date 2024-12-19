@@ -17,6 +17,8 @@
 #include "iterative_command.h"
 #include "redirection.h"
 #include "pipelines.h"
+#include "ifcommande.h"
+#include "commande_struct.h"
 
 int val_retour_redirection = 0;
 
@@ -43,6 +45,10 @@ AllCommands get_command_type(const char *command)
     {
         return EXIT;
     }
+    else if (strcmp(command, "if") == 0)
+    {
+        return IF;
+    }
     else // Sinon la commande est externe
     {
         return EXTERNE;
@@ -59,30 +65,62 @@ int execute_command(char **arguments, size_t taille)
         return 1;
     }
 
-    AllCommands cmd_type = get_command_type(arguments[0]); // Sinon ecuperer le type de la commande
-
-    // Switch pour executer la bonne commande
-    switch (cmd_type)
+    if (contains_pointVirgule(arguments, taille) && (strcmp(arguments[0], "for")) != 0 && (strcmp(arguments[0], "if")) != 0)
     {
-    case CD:
-        result = mon_cd(arguments, taille);
-        break;
-    case PWD:
-        result = mon_pwd(taille);
-        break;
-    case FTYPE:
-        result = ftype(arguments, taille);
-        break;
-    case FOR:
-        result = my_for(arguments, taille);
-        break;
-    case EXIT:
-        result = exit_shell(result, arguments, taille);
-        break;
-    case EXTERNE:
-    default:
-        result = commande_externe(arguments);
-        break;
+    
+
+        result = execute_sequence(arguments);
+    }
+
+    else if (contains_pipe(arguments, taille) && (strcmp(arguments[0], "for")) != 0 && (strcmp(arguments[0], "if")) != 0)
+    {
+
+        result = execute_pipelines(arguments);
+    }
+    else
+    {
+
+        AllCommands cmd_type = get_command_type(arguments[0]); // Sinon ecuperer le type de la commande
+
+        // Switch pour executer la bonne commande
+        switch (cmd_type)
+        {
+        case CD:
+
+            result = mon_cd(arguments, taille);
+            break;
+        case PWD:
+
+            result = mon_pwd(taille);
+            break;
+        case FTYPE:
+
+            result = ftype(arguments, taille);
+            break;
+        case FOR:
+
+            result = my_for(arguments, taille);
+            break;
+        case EXIT:
+
+            result = exit_shell(result, arguments, taille);
+            break;
+        case IF:
+            IfCommand if_cmd;
+
+            if (parse_if_command(arguments, taille, &if_cmd))
+            {
+
+                result = execute_if_command(&if_cmd);
+                free_if_command(&if_cmd);
+            }
+            break;
+        case EXTERNE:
+        default:
+
+            result = commande_externe(arguments);
+            break;
+        }
     }
 
     return result; // Retourner le resultat de la commande
@@ -147,7 +185,7 @@ char **parse_command(char *command, size_t *taille)
     token = strtok(command, " ");
     while (token != NULL)
     { // Tant que le token n'est pas NULL
-    
+
         if (strcmp(token, "|") == 0)
         {                            // Si le token est un pipe
             tokens[index++] = token; // On l'ajoute au tableau de tokens

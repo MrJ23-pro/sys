@@ -129,25 +129,25 @@ int process_directory_entry(char **arguments, size_t taille, size_t index, char 
     tableau[j + 1] = NULL;
 
     int result;
-    IfCommand if_cmd;
+    //IfCommand if_cmd;
 
-    if (parse_if_command(tableau, j + 1, &if_cmd))
-    {
-        result = execute_if_command(&if_cmd);
-        free_if_command(&if_cmd); // Libérer les ressources de if_cmd
-    }
-    else if (contains_pointVirgule(tableau, j + 1) && strcmp(tableau[0], "for") != 0)
-    {
-        result = execute_sequence(tableau);
-    }
-    else if (contains_pipe(tableau, j + 1))
-    {
-        result = execute_pipelines(tableau);
-    }
-    else
-    {
+    // if (parse_if_command(tableau, j + 1, &if_cmd))
+    // {
+    //     result = execute_if_command(&if_cmd);
+    //     free_if_command(&if_cmd); // Libérer les ressources de if_cmd
+    // }
+    // else if (contains_pointVirgule(tableau, j + 1) && strcmp(tableau[0], "for") != 0)
+    // {
+    //     result = execute_sequence(tableau);
+    // }
+    // else if (contains_pipe(tableau, j + 1))
+    // {
+    //     result = execute_pipelines(tableau);
+    // }
+    // else
+    // {
         result = execute_command(tableau, j + 1);
-    }
+   // }
 
     // Libérer la mémoire des arguments dans tableau
 

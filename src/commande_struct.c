@@ -18,6 +18,7 @@ int execute_sequence(char **cmd)
         // Si la commande est un 'for', traiter tout le bloc jusqu'à '}'
         if (strcmp(cmd[current_cmd], "for") == 0)
         {
+            
             // Construire la commande complète pour 'for'
             char *args[BUFFER_SIZE];
             int arg_index = 0;
@@ -65,6 +66,7 @@ int execute_sequence(char **cmd)
             // }
 
             // Appeler la fonction execute_command pour exécuter le bloc complet
+            
              result = execute_command(args, arg_index);
 
             // Gérer les erreurs éventuelles

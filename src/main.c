@@ -61,24 +61,24 @@ int main()
         char **argumentstest = parse_command(commande, &taille); // On parse la commande
 
 
-        IfCommand if_cmd;
-            if (parse_if_command(argumentstest, taille, &if_cmd)) {
-             result = execute_if_command(&if_cmd);
-             free_if_command(&if_cmd);
-        } else 
-         if (contains_pointVirgule(argumentstest, taille) == 2)
-        {
-            result = execute_sequence(argumentstest);
-        }
+        // IfCommand if_cmd;
+        //     if (parse_if_command(argumentstest, taille, &if_cmd)) {
+        //      result = execute_if_command(&if_cmd);
+        //      free_if_command(&if_cmd);
+        // } else 
+        //  if (contains_pointVirgule(argumentstest, taille) == 2)
+        // {
+        //     result = execute_sequence(argumentstest);
+        // }
 
-        // On vérifie si la commande contient un pipe ou non
-        else if (contains_pipe(argumentstest, taille)==2)
-        {
+        // // On vérifie si la commande contient un pipe ou non
+        // else if (contains_pipe(argumentstest, taille)==2)
+        // {
 
-            result = execute_pipelines(argumentstest);
-        }
-        else
-        {
+        //     result = execute_pipelines(argumentstest);
+        // }
+        // else
+        // {
 
             if (val_retour_redirection != 1)
             {
@@ -88,7 +88,7 @@ int main()
             {
                 result = 1;
             }
-        }
+      //  }
         free(argumentstest); // On libère la mémoire
         dup2(old_in, 0);
         dup2(old_out, 1); // On redirige la sortie standard
