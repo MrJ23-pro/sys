@@ -18,6 +18,7 @@
 #include "redirection.h"
 #include "pipelines.h"
 
+// Variable pour stocker le resultat de la redirection
 int val_retour_redirection = 0;
 
 // Fonction pour recuperer le type de la commande
@@ -48,6 +49,7 @@ AllCommands get_command_type(const char *command)
         return EXTERNE;
     }
 }
+// Variable pour stocker le resultat de la commande
 static int result = 0; // Variable pour stocker le resultat de la commande
 
 // Fonction pour executer la commande
@@ -129,7 +131,14 @@ void construire_prompt(char *prompt, size_t taille, int last_status, const char 
              ANSI_RESET); // Construction du prompt
 }
 
-// Fonction pour parser une commande
+/*
+    -> Fonction pour parser la commande
+    -> On découpe la commande en tokens
+    -> On vérifie si c'est une redirection || un pipe
+    -> On effectue les redirections
+    -> On retourne le tableau de tokens
+
+*/
 char **parse_command(char *command, size_t *taille)
 {
     // Initialisation des variables
@@ -152,13 +161,14 @@ char **parse_command(char *command, size_t *taille)
         {                            // Si le token est un pipe
             tokens[index++] = token; // On l'ajoute au tableau de tokens
         }
+         // Si le token est une redirection
         else if (strcmp(token, "<") == 0 || strcmp(token, ">") == 0 ||
                  strcmp(token, ">>") == 0 || strcmp(token, "2>") == 0 ||
                  strcmp(token, "2>>") == 0 || strcmp(token, ">|") == 0 || strcmp(token, "2>|") == 0)
-        { // Si le token est une redirection
+        {
+            // Si la commande précédente est exit
             if (index > 0 && strcmp(tokens[index - 1], "exit") == 0)
             {
-                // val_retour_redirection=1;
 
                 free(tokens);
                 exit_shell(EXIT_SUCCESS, NULL, 0); // Quitte immédiatement

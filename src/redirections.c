@@ -14,7 +14,7 @@ int all_redirection(char *symb, char *file)
     int fd = -1;        // Descripteur de fichier
     int sortie = -1;    // STDOUT_FILENO ou STDERR_FILENO
     int flags = 0;      // Options d'ouverture
-    int exl=0;
+    int exl=0;          // Variable pour la gestion de O_EXCL
 
     if (strcmp(symb, ">") == 0) {
         // Redirection de la sortie standard (écrase le fichier)
@@ -61,7 +61,7 @@ int all_redirection(char *symb, char *file)
     }
 
     // Ouverture du fichier avec les flags appropriés
-    fd = open(file, flags, 0664);  // Changé les permissions à 0644
+    fd = open(file, flags, 0664);  
     if (fd < 0) {
         if (exl == 1 && errno == EEXIST) {
             perror("pipeline_run");

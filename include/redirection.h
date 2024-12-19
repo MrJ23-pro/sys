@@ -2,6 +2,6 @@
 #define REDIRECTION_H
 
 
-int all_redirection(char *symb, char *file);
+int all_redirection(char *symb, char *file); // Fonction qui gère les redirections
 
 #endif

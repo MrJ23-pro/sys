@@ -72,12 +72,17 @@ char **recuperation_option(char **arguments, size_t taille, size_t *index, int i
         tableau[j++] = arguments[i];
     }
     *index = j; // On met à jour l'index
-    // for (size_t i = 0; i < j; i++)
-    // {
-    //     printf("tableau[%zu] = %s\n", i, tableau[i]);
-    // }
     return tableau; // On retourne le tableau
 }
+
+/*
+    Fonction pour exécuter la commande for
+    -> Vérifie si les arguments sont corrects
+    -> Récupère les options
+    -> Ouvre le répertoire
+    -> Itère sur les entrées du répertoire
+    -> Exécute les commandes 
+*/
 int process_directory_entry(char **arguments, size_t taille, size_t index, char *dynamic_path, char **tableau, size_t j)
 {
     char first_char = '\0';
@@ -93,6 +98,7 @@ int process_directory_entry(char **arguments, size_t taille, size_t index, char 
         }
 
         char *pos;
+        // Remplacer les variables par le chemin dynamique
         while ((pos = strchr(arg, '$')) != NULL && *(pos + 1) != '\0')
         {
             if (first_char == '\0')
@@ -123,13 +129,14 @@ int process_directory_entry(char **arguments, size_t taille, size_t index, char 
             }
         }
 
-        tableau[i - index] = arg; // pas besoin de strdup ici si arg est déjà dupliqué
+        tableau[i - index] = arg; 
     }
 
     tableau[j + 1] = NULL;
 
     int result;
     IfCommand if_cmd;
+
 
     if (parse_if_command(tableau, j + 1, &if_cmd))
     {
@@ -158,6 +165,17 @@ int process_directory_entry(char **arguments, size_t taille, size_t index, char 
 
     return result; // Retourner le résultat de l'exécution
 }
+
+/*
+    Fonction pour itérer sur les entrées du répertoire
+    -> Ouvre le répertoire
+    -> Vérifie le nom du fichier
+    -> Vérifie le type de fichier
+    -> Construit le chemin complet
+    -> Vérifie les options
+    -> Traite le fichier courant
+    -> Met à jour le maximum
+*/
 int iterate_directory(char **arguments, size_t taille, size_t index,char **tableau, size_t j, ForOptions *options, char *current_dir)
     {
 
@@ -184,8 +202,6 @@ int iterate_directory(char **arguments, size_t taille, size_t index,char **table
         if (!options->opt_A && entry->d_name[0] == '.')
             continue;
 
-        // Ensuite, vérifiez le type de fichier
-
         // Construction du chemin complet
         if (snprintf(path, sizeof(path), "%s/%s",
                      current_dir ? current_dir : arguments[3], entry->d_name) >= PATH_MAX)
@@ -207,8 +223,10 @@ int iterate_directory(char **arguments, size_t taille, size_t index,char **table
             continue;
         }
 
+        //Option r
         if (S_ISDIR(st.st_mode) && options->opt_r)
         {
+
             result = iterate_directory(arguments, taille, index, tableau, j, options, dynamic_path);
             if (result > max_return_value) // Mettre à jour le maximum
                 max_return_value = result;
@@ -218,25 +236,22 @@ int iterate_directory(char **arguments, size_t taille, size_t index,char **table
                 break;
             }
         }
+        //option R
         if (options->opt_t)
         {
-            // if(options->opt_t == 'd'){
-            //     printf("je suis dans directory \n");
-            // }
-
-            // print otpions
-            //   printf("options->opt_t : %c\n", options->opt_t);
+         
             if ((options->opt_t == 'f' && entry->d_type != DT_REG) ||
                 (options->opt_t == 'd' && entry->d_type != DT_DIR) ||
                 (options->opt_t == 'l' && entry->d_type != DT_LNK) ||
                 (options->opt_t == 'p' && entry->d_type != DT_FIFO))
             {
-                // printf("type de fichier : %d\n", entry->d_type);
+              
                 free(dynamic_path);
                 continue;
             }
         }
 
+        //option e
         if (options->opt_e)
         {
             int len = strlen(options->opt_e);
@@ -246,13 +261,10 @@ int iterate_directory(char **arguments, size_t taille, size_t index,char **table
                 free(dynamic_path);
                 continue;
             }
-
-            // Tronquer l'extension pour la variable F
-
             int len_dot = strlen(dot);
             int newlen = strlen(path) - len_dot;
 
-            // Allouer de la mémoire pour la nouvelle chaîne tronquée
+            // Allocation de la mémoire pour la nouvelle chaîne tronquée
             char *new_dynamic_path = malloc(newlen + 1);
             if (!new_dynamic_path)
             {
@@ -262,12 +274,12 @@ int iterate_directory(char **arguments, size_t taille, size_t index,char **table
                 continue;
             }
 
-            // Copier la partie de la chaîne sans l'extension
+            // Copie la partie de la chaîne sans l'extension
             strncpy(new_dynamic_path, dynamic_path, newlen);
-            new_dynamic_path[newlen] = '\0'; // Ajouter le caractère nul de fin
+            new_dynamic_path[newlen] = '\0'; // Ajoute le caractère nul de fin
 
-            free(dynamic_path);              // Libérer l'ancienne mémoire
-            dynamic_path = new_dynamic_path; // Mettre à jour le pointeur
+            free(dynamic_path);              // Libére l'ancienne mémoire
+            dynamic_path = new_dynamic_path; // Mis à jour du pointeur
 
             if (!dynamic_path)
             {
@@ -287,10 +299,17 @@ int iterate_directory(char **arguments, size_t taille, size_t index,char **table
     closedir(dirp);
     return max_return_value;
 }
-// Fonction qui exécute la commande for
+/*
+    Fonction pour exécuter la commande for
+    -> Vérifie les arguments
+    -> Récupère les options
+    -> Récupère les arguments
+    -> Itère sur le répertoire
+    -> Libère la mémoire
+*/
 int my_for(char **arguments, size_t taille)
 {
-
+    // Vérification des arguments
     ForOptions options = {false, false, NULL, 0, 0};
 
     int index = verif_arguments(arguments, taille);

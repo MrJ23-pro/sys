@@ -6,12 +6,18 @@
 #include <sys/wait.h>
 #include "pipelines.h"
 #include "external_command.h"
+
+/*
+    * Fonction pour exécuter une commande avec des pipes
+    * cmd : tableau d'arguments
+    * Retourne 0 si la commande a été exécutée avec succès, 1 sinon
+*/
 int execute_pipelines(char **cmd)
 {
-    // Compter le nombre de commandes (séparées par des pipes)
+    // On Compte le nombre de commandes (séparées par des pipes)
     int cmd_start = 0; // Indice de début de la commande
     int cmd_count = 1; // Nombre de commandes
-    for (int i = 0; cmd[i] != NULL; i++) { // Parcourir les arguments
+    for (int i = 0; cmd[i] != NULL; i++) { // On Parcour les arguments
         if (strcmp(cmd[i], "|") == 0) { // Si on trouve
             cmd_count++; // On incrémente le nombre de commandes
         }
@@ -22,7 +28,7 @@ int execute_pipelines(char **cmd)
     int cmd_index = 0; // Indice de l'argument courant
 
     while (current_cmd < cmd_count) { // Tant qu'on a pas parcouru toutes les commandes
-        // Créer le pipe pour la commande courante
+        // Création du pipe pour la commande courante
         if (current_cmd < cmd_count - 1) {
             if (pipe(pipes[current_cmd]) < 0) {
                 perror("pipe");
@@ -30,16 +36,16 @@ int execute_pipelines(char **cmd)
             }
         }
 
-        pid_t pid = fork(); // Créer un processus fils
+        pid_t pid = fork(); // Création d un processus fils
         if (pid == 0) { 
             // Processus fils
            
-            if (current_cmd > 0) { // Configurer l'entrée à partir du pipe précédent
-                dup2(pipes[current_cmd-1][0], STDIN_FILENO); // Dupliquer l'entrée standard
+            if (current_cmd > 0) { // Configuration de  l'entrée à partir du pipe précédent
+                dup2(pipes[current_cmd-1][0], STDIN_FILENO); // Duplique l'entrée standard
             }
             
-            if (current_cmd < cmd_count - 1) { // Configurer la sortie vers le pipe actuel
-                dup2(pipes[current_cmd][1], STDOUT_FILENO); // Dupliquer la sortie standard
+            if (current_cmd < cmd_count - 1) { // Configure la sortie vers le pipe actuel
+                dup2(pipes[current_cmd][1], STDOUT_FILENO); // Duplique la sortie standard
             }
 
             // Fermeture de tous les pipes

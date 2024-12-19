@@ -8,7 +8,7 @@
 typedef struct {
     char **test_command;      // Commande de test
     char **true_command;      // Commande à exécuter si le test réussit
-    char **false_command;     // Commande à exécuter si le test échoue (optionnel)
+    char **false_command;     // Commande à exécuter si le test échoue
     size_t test_size;         // Taille de la commande de test
     size_t true_size;         // Taille de la commande true
     size_t false_size;        // Taille de la commande false
@@ -26,4 +26,4 @@ int execute_if_command(IfCommand *if_cmd);
 // Fonction pour libérer la mémoire d'une structure IfCommand
 void free_if_command(IfCommand *if_cmd);
 
-#endif // IFCOMMANDE_H
+#endif 
