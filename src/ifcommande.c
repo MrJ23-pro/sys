@@ -7,33 +7,7 @@
 #include "ifcommande.h"
 #include "commande_struct.h"
 
-// Fonction pour vérifier une condition avec des crochets
-bool is_condition(char **arguments, size_t taille) {
-    if (taille < 3) return false;
-    if (strcmp(arguments[0], "[") == 0 && strcmp(arguments[taille - 1], "]") == 0) {
-        return true;
-    }
-    return false;
-}
 
-// Fonction pour valider l'équilibre des accolades
-bool validate_braces(char **arguments, size_t taille) {
-    int brace_count = 0;
-    for (size_t i = 0; i < taille; i++) {
-        if (strcmp(arguments[i], "{") == 0) brace_count++;
-        if (strcmp(arguments[i], "}") == 0) brace_count--;
-        if (brace_count < 0) return false;
-    }
-    return brace_count == 0;
-}
-
-// Fonction pour vérifier si une boucle for est détectée
-bool is_for_loop(char **arguments, size_t taille) {
-    if (taille >= 4 && strcmp(arguments[0], "for") == 0 && strcmp(arguments[2], "in") == 0) {
-        return true;
-    }
-    return false;
-}
 
 // Fonction pour parser une instruction if
 bool is_if_statement(char **arguments, size_t taille) {
