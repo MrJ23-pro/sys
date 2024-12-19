@@ -22,14 +22,14 @@ int verif_arguments(char **arguments, size_t taille)
 {
     if (taille < 8) // Vérifie qu'il y a assez d'arguments
     {
-        fprintf(stderr, "Erreur : nombre d'arguments insuffisant.\n");
+        perror("Erreur : pas assez d'arguments.\n");
         return 1;
     }
 
     // Vérifie la syntaxe de base : "for ... in { ... }"
     if (strcmp(arguments[2], "in") != 0 || strcmp(arguments[taille - 1], "}") != 0)
     {
-        fprintf(stderr, "Erreur : syntaxe invalide.\n");
+        perror("Erreur : mauvaise syntaxe.\n");
         return 1;
     }
 
@@ -47,7 +47,7 @@ int verif_arguments(char **arguments, size_t taille)
     // Si '{' n'a pas été trouvé
     if (index == 0 || index >= taille - 1)
     {
-        fprintf(stderr, "Erreur : '{' manquant ou mal placé.\n");
+        perror("Erreur : mauvaise syntaxe.\n");
         return 1;
     }
 
@@ -323,7 +323,7 @@ int my_for(char **arguments, size_t taille)
         }
         else
         {
-            fprintf(stderr, "Option inconnue ou mal placée : %s\n", arguments[i]);
+            perror("Option inconnue");
             return 1;
         }
     }

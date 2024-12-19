@@ -42,8 +42,8 @@ int execute_sequence(char **cmd)
                 // Détection des erreurs : manque d'accolades ouvrantes ou fermantes
                 if (brace_count < 0)
                 {
-                    fprintf(stderr, "Erreur : accolade fermante '}' sans accolade ouvrante '{'.\n");
-                    return -1;
+                    perror("Erreur : accolades non équilibrées dans la commande 'for'.\n");
+                    return 1;
                 }
 
             } while (cmd[current_cmd] != NULL && (brace_count > 0 || strcmp(cmd[current_cmd], "}") != 0));
@@ -51,8 +51,8 @@ int execute_sequence(char **cmd)
             // Vérifier si l'accolade fermante est manquante
             if (brace_count != 0)
             {
-                fprintf(stderr, "Erreur : accolades non équilibrées dans la commande 'for'.\n");
-                return -1;
+                perror("Erreur : accolades non équilibrées dans la commande 'for'.\n");
+                return 1;
             }
 
             // Terminer les arguments par NULL
