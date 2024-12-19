@@ -5,142 +5,118 @@
 #include <dirent.h>
 #include <sys/types.h>
 #include <limits.h>
-#include <sys/stat.h>
-#include <sys/wait.h>
-
 #include "external_command.h"
 #include "internal_command.h"
 #include "shell.h"
+#include <sys/stat.h>
+#include <fcntl.h>
+#include <sys/wait.h>
+//#include "commande_struct.h"
+//#include "ifcommande.h"
+#include <stdbool.h>
 
-// Vérifie si les arguments sont corrects pour la commande "for"
+#define BUFFER_SIZE 1024
+
+// Structure pour gérer les options 'for'
+typedef struct {
+    bool opt_A;  // Option -A (inclure fichiers cachés)
+    bool opt_r;  // Option -r (récursif)
+    char *opt_e; // Option -e (extension)
+    char opt_t;  // Option -t (type de fichier)
+    int opt_p;   // Option -p (parallèle)
+} ForOptions;
+
+// Vérifie si les arguments sont corrects et détermine l'index
 int verif_arguments(char **arguments, size_t taille) {
     if (taille < 8) {
-        perror("taille");
+        fprintf(stderr, "Erreur : nombre d'arguments insuffisant.\n");
         return 1;
     }
 
-    if (strcmp(arguments[2], "in") != 0 || strcmp(arguments[4], "{") != 0 || strcmp(arguments[taille - 1], "}") != 0) {
-        perror("Arguments");
+    if (strcmp(arguments[2], "in") != 0 || strcmp(arguments[taille - 1], "}") != 0) {
+        fprintf(stderr, "Erreur : syntaxe invalide.\n");
         return 1;
     }
-    return 0;
+
+    // Recherche de l'index où '{' apparaît
+    size_t index = 0;
+    for (size_t i = 3; i < taille; i++) {
+        if (strcmp(arguments[i], "{") == 0) {
+            index = i + 1; // Position après '{'
+            break;
+        }
+    }
+
+    // Si '{' n'a pas été trouvé
+    if (index == 0 || index >= taille - 1) {
+        fprintf(stderr, "Erreur : '{' manquant ou mal placé.\n");
+        return 1;
+    }
+
+    return index; // Retourne l'index où les éléments commencent
 }
 
-// Récupère les options de la commande "for"
-char **recuperation_option(char **arguments, size_t taille, size_t *index) {
+// Fonction qui récupère les options pour "for"
+char **recuperation_option(char **arguments, size_t taille, size_t *index, int indexArgument) {
     char **tableau = malloc(BUFFER_SIZE * sizeof(char *)); // Allocation mémoire pour le tableau
-    if (tableau == NULL) { 
+    if (tableau == NULL) {
         perror("tableau NULL");
         return NULL;
     }
 
-    tableau[0] = arguments[5];  // La commande après "in"
+    tableau[0] = arguments[indexArgument]; // On récupère la commande après "in"
     size_t j = 1;
+    int k = indexArgument + 1;
 
-    for (size_t i = 6; i < taille - 2; i++) {  
+    for (size_t i = k; i < taille - 2; i++) { // On récupère les options
         tableau[j++] = arguments[i];
     }
-    *index = j;     
-    return tableau; 
+
+    *index = j; // On met à jour l'index
+    return tableau; // On retourne le tableau
 }
 
-// Fonction qui exécute la commande
-int execute_command(char **arguments, size_t taille) {
-    if (taille == 0 || arguments[0] == NULL) { // Si pas de commande à exécuter
-        printf("Erreur : aucune commande spécifiée.\n");
-        return 1;
-    }
-
-    // afficher le nombre d'arguments (taille)
-    printf("Nombre d'arguments : %zu\n", taille);
-
-    pid_t pid = fork();
-    if (pid == 0) {
-        execvp(arguments[0], arguments); 
-        exit(1);  // Si execvp échoue, on quitte avec un code d'erreur
-    } else if (pid > 0) {
-        waitpid(pid, NULL, 0); 
-    } else {
-        // Si fork() échoue
-        perror("Erreur lors de fork");
-        return -1;
-    }
-    return 0;
-}
-
-
-
-// Fonction pour exécuter des commandes séparées par ;
+// Fonction pour exécuter les commandes avec un point-virgule ';'
 int executer_commandes_structures(char **arguments, size_t taille) {
     size_t i = 0;
+    char *command[taille];
+    size_t j = 0;
+
     while (i < taille) {
         if (strcmp(arguments[i], ";") == 0) {
-            // Exécuter la commande précédente
-            arguments[i] = NULL;  // On termine la commande précédente
-            if (execute_command(arguments, i) == -1) return -1;  // Exécuter la commande et vérifier l'exécution
-            i++;  // Passer à la commande suivante après le ";"
+            command[j] = NULL;  // Terminer la commande actuelle
+            if (execute_command(command) == -1) return -1;  // Exécuter la commande et vérifier l'exécution
+            j = 0;  // Réinitialiser l'index pour la prochaine commande
         } else {
-            i++;
+            command[j++] = arguments[i];  // Ajouter l'argument à la commande en cours
         }
+        i++;
     }
-    return 0;
-}
 
-// Fonction pour exécuter une commande de type if (TEST { CMD })
-int executer_if(char **arguments, size_t taille) {
-    size_t index_test_end = 3;  // Exemple, après le mot "if", TEST commence après le premier argument
-    char **test_arguments = malloc(index_test_end * sizeof(char *));
-    memcpy(test_arguments, arguments + 1, index_test_end * sizeof(char *));  // Copier TEST dans le tableau
-
-    int test_result = execute_command(test_arguments, index_test_end);
-    if (test_result == 0) {
-        // Si TEST réussit (code de retour 0), exécuter CMD
-        char **cmd_arguments = arguments + index_test_end + 1;  // CMD après TEST
-        return execute_command(cmd_arguments, taille - index_test_end - 1);
+    // Exécuter la dernière commande s'il y en a une
+    if (j > 0) {
+        command[j] = NULL;  // Terminer la commande finale
+        if (execute_command(command) == -1) return -1;
     }
 
     return 0;
 }
 
-// Fonction pour exécuter une commande de type if (TEST { CMD1 } else { CMD2 })
-// Exécute TEST, et en fonction du résultat, exécute CMD1 ou CMD2
-int executer_if_else(char **arguments, size_t taille) {
-    size_t index_test_end = 3;  // Exemple, après le mot "if", TEST commence après le premier argument
-    char **test_arguments = malloc(index_test_end * sizeof(char *));
-    memcpy(test_arguments, arguments + 1, index_test_end * sizeof(char *));  // Copier TEST dans le tableau
-
-    int test_result = execute_command(test_arguments, index_test_end);
-    size_t index_cmd1_start = index_test_end + 2;  // Après { CMD1 }
-    size_t index_cmd2_start = taille - 1;  // La fin de CMD2
-
-    if (test_result == 0) {
-        // Si TEST réussi, on exécute CMD1
-        char **cmd1_arguments = arguments + index_cmd1_start;
-        return execute_command(cmd1_arguments, taille - index_cmd1_start);
-    } else {
-        // Si TEST échoue, on exécute CMD2
-        char **cmd2_arguments = arguments + index_cmd2_start;
-        return execute_command(cmd2_arguments, taille - index_cmd2_start);
-    }
-
-    return 0;
-}
-
-// Fonction pour gérer une commande "for" sur un répertoire
+// Fonction pour exécuter une commande de type 'for' sur un répertoire
 int my_for(char **arguments, size_t taille) {
     if (verif_arguments(arguments, taille) != 0) {
         return 1;
     }
 
     size_t j = 0;
-    char **tableau = recuperation_option(arguments, taille, &j); 
+    char **tableau = recuperation_option(arguments, taille, &j, 5);  // On commence à l'index 5 pour récupérer les options
     if (tableau == NULL) {
         perror("tableau NULL");
         return 1;
     }
 
-    DIR *dirp = opendir(arguments[3]); 
-    if (dirp == NULL) { 
+    DIR *dirp = opendir(arguments[3]); // Ouvrir le répertoire
+    if (dirp == NULL) {
         perror("Erreur lors de l'ouverture du répertoire");
         free(tableau);
         return 1;
@@ -150,24 +126,24 @@ int my_for(char **arguments, size_t taille) {
     char path[PATH_MAX];
 
     while ((entry = readdir(dirp)) != NULL) { // Lire le répertoire
-        if (strcmp(entry->d_name, ".") != 0 && strcmp(entry->d_name, "..") != 0) { 
+        if (strcmp(entry->d_name, ".") != 0 && strcmp(entry->d_name, "..") != 0) {
             if (snprintf(path, sizeof(path), "%s/%s", arguments[3], entry->d_name) >= PATH_MAX) {
                 perror("Chemin trop long");
                 continue;
             }
 
-            char *dynamic_path = strdup(path); 
+            char *dynamic_path = strdup(path); // Copier le chemin
             if (dynamic_path == NULL) {
                 perror("Erreur d'allocation mémoire");
                 continue;
             }
 
-            tableau[j] = dynamic_path;  
-            int result = execute_command(tableau, j);  
+            tableau[j] = dynamic_path;  // Mettre à jour le tableau
+            int result = execute_command(tableau);  // Exécuter la commande
             if (result != 0) {
                 perror("Erreur lors de l'exécution de la commande");
             }
-            free(dynamic_path);  
+            free(dynamic_path);  // Libérer la mémoire
         }
     }
 
