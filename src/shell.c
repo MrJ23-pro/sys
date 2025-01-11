@@ -145,10 +145,11 @@ void construire_prompt(char *prompt, size_t taille, int last_status, const char 
     const char *status_color = last_status == 0 ? ANSI_GREEN : ANSI_RED; // Couleur du status
     const char *dir_color = ANSI_BLUE;                                   // Couleur du repertoire
     extern volatile sig_atomic_t command_interrupted;
+    extern volatile sig_atomic_t sigint_structured;
 
     char status[10];
     
-        if (command_interrupted) {
+        if (command_interrupted|| sigint_structured) {
             snprintf(status, sizeof(status), "SIG");
             command_interrupted = 0;
 
