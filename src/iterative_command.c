@@ -5,17 +5,17 @@
 #include <dirent.h>
 #include <sys/types.h>
 #include <limits.h>
-#include "external_command.h"
-#include "internal_command.h"
-#include "shell.h"
 #include <sys/stat.h>
 #include <fcntl.h>
 #include <sys/wait.h>
+#include <glob.h>
+#include "external_command.h"
+#include "internal_command.h"
+#include "shell.h"
 #include "commande_struct.h"
 #include "ifcommande.h"
 #include "iterative_command.h"
 #include "pipelines.h"
-
 #include <stdbool.h>
 
 // Vérifie si les arguments sont corrects et détermine l'index
@@ -23,136 +23,133 @@ int verif_arguments(char **arguments, size_t taille)
 {
     if (taille < 6) // Vérifie qu'il y a assez d'arguments
     {
-        perror("Erreur : pas assez d'arguments.\n");
-        return 1;
+        perror("Erreur : pas assez d'arguments.");
+        return -1;
     }
 
     // Vérifie la syntaxe de base : "for ... in { ... }"
     if (strcmp(arguments[2], "in") != 0 || strcmp(arguments[taille - 1], "}") != 0)
     {
-        perror("Erreur : mauvaise syntaxe.\n");
-        return 1;
-    }
-
-    // Vérifie que -p est suivi d'une valeur numérique valide
-    for (size_t i = 3; i < taille; i++)
-    {
-        if (strcmp(arguments[i], "-p") == 0)
-        {
-            if (i + 1 >= taille || atoi(arguments[i + 1]) <= 0)
-            {
-                perror("Erreur : valeur incorrecte pour -p.\n");
-                return 1;
-            }
-            i++; // Saute la valeur de -p
-        }
+        perror("Erreur : mauvaise syntaxe.");
+        return -1;
     }
 
     // Recherche de l'index où '{' apparaît
-    size_t index = 0;
     for (size_t i = 3; i < taille; i++)
     {
         if (strcmp(arguments[i], "{") == 0)
         {
-            index = i + 1; // Position après '{'
-            break;
+            return i + 1; // Position après '{'
         }
     }
 
-    // Si '{' n'a pas été trouvé
-    if (index == 0 || index >= taille - 1)
-    {
-        perror("Erreur : mauvaise syntaxe.\n");
-        return 1;
-    }
-
-    return index; // Retourne l'index où les éléments commencent
+    perror("Erreur : mauvaise syntaxe, accolades manquantes.");
+    return -1;
 }
 
-// Fonction principale de la boucle for
 int my_for(char **arguments, size_t taille)
 {
-    int max_processes = 1; // Par défaut, aucune parallélisation
-    size_t cmd_start = 0;
+    int max_processus = 1;
+    int debut_commande = verif_arguments(arguments, taille);
 
-    // Analyse des arguments pour trouver -p et les autres options
-    for (size_t i = 3; i < taille - 1; i++)
+    if (debut_commande == -1)
+        return 1; // Erreur de syntaxe détectée
+
+    // Analyse des arguments pour détecter -p et déterminer les commandes
+    for (size_t i = 3; i < debut_commande - 1; i++)
     {
-        if (strcmp(arguments[i], "{") == 0)
+        if (strcmp(arguments[i], "-p") == 0 && i + 1 < debut_commande - 1)
         {
-            cmd_start = i + 1; // Début de la commande à exécuter
-            break;
-        }
-        if (strcmp(arguments[i], "-p") == 0 && i + 1 < taille - 1)
-        {
-            max_processes = atoi(arguments[++i]);
+            max_processus = atoi(arguments[++i]);
+            if (max_processus <= 0)
+            {
+                perror("Erreur : valeur invalide pour -p\n");
+                return 1;
+            }
         }
     }
 
-    if (cmd_start == 0)
+    // Expansion des fichiers avec glob()
+    glob_t globbuf;
+    memset(&globbuf, 0, sizeof(glob_t));
+
+    // Vérifie si le motif contient des wildcards, sinon ajoute '/*'
+    char pattern[PATH_MAX];
+    if (strchr(arguments[3], '*') == NULL)
     {
-        perror("Syntaxe incorrecte : manque les accolades\n");
+        snprintf(pattern, sizeof(pattern), "%s/*", arguments[3]);
+    }
+    else
+    {
+        strncpy(pattern, arguments[3], sizeof(pattern) - 1);
+        pattern[sizeof(pattern) - 1] = '\0';
+    }
+
+    if (glob(pattern, 0, NULL, &globbuf) != 0)
+    {
+        fprintf(stderr, "Erreur : aucun fichier trouvé pour %s\n", pattern);
         return 1;
     }
 
-    size_t num_items = cmd_start - 3; // Nombre d'éléments dans la liste "in"
-    pid_t *processes = malloc(max_processes * sizeof(pid_t)); // Tableau dynamique pour les processus
-    size_t active_processes = 0;
+    size_t nombre_fichiers = globbuf.gl_pathc;
+    char **fichiers = globbuf.gl_pathv;
 
-    // Parcours des éléments dans la liste
-    for (size_t i = 3; i < cmd_start - 1; i++)
+    pid_t *processus = malloc(max_processus * sizeof(pid_t));
+    size_t processus_actifs = 0;
+
+    for (size_t i = 0; i < nombre_fichiers; i++)
     {
+        if (processus_actifs >= max_processus)
+        {
+            waitpid(processus[0], NULL, 0);
+            memmove(processus, processus + 1, (processus_actifs - 1) * sizeof(pid_t));
+            processus_actifs--;
+        }
+
         pid_t pid = fork();
 
         if (pid == 0)
         {
-            // Processus fils : exécute la commande
-            char *cmd[1024];
-            size_t k = 0;
-            for (size_t j = cmd_start; j < taille - 1; j++)
+            char buffer[4096] = "";
+
+            for (size_t j = debut_commande; j < taille - 1; j++)
             {
                 if (strcmp(arguments[j], "$F") == 0)
                 {
-                    cmd[k++] = arguments[i];
+                    strncat(buffer, fichiers[i], sizeof(buffer) - strlen(buffer) - 1);
                 }
                 else
                 {
-                    cmd[k++] = arguments[j];
+                    strncat(buffer, arguments[j], sizeof(buffer) - strlen(buffer) - 1);
                 }
+                strncat(buffer, " ", sizeof(buffer) - strlen(buffer) - 1);
             }
-            cmd[k] = NULL;
 
-            execvp(cmd[0], cmd); // Exécute la commande
+            printf("Traitement : %s\n", fichiers[i]);
+
+            execlp("sh", "sh", "-c", buffer, NULL);
             perror("Erreur d'exécution de la commande\n");
             exit(1);
         }
         else if (pid > 0)
         {
-            // Processus parent : garde la trace du processus
-            processes[active_processes++] = pid;
-
-            // Si le nombre de processus atteint la limite, attendre
-            if (active_processes >= max_processes)
-            {
-                waitpid(processes[0], NULL, 0);
-                memmove(processes, processes + 1, (active_processes - 1) * sizeof(pid_t));
-                active_processes--;
-            }
+            processus[processus_actifs++] = pid;
         }
         else
         {
             perror("Erreur de fork\n");
-            free(processes);
+            free(processus);
+            globfree(&globbuf);
             return 1;
         }
     }
 
-    // Attendre les processus restants
-    for (size_t i = 0; i < active_processes; i++)
+    while (processus_actifs > 0)
     {
-        waitpid(processes[i], NULL, 0);
+        waitpid(processus[--processus_actifs], NULL, 0);
     }
 
-    free(processes);
+    free(processus);
+    globfree(&globbuf);
     return 0;
 }
