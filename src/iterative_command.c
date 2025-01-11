@@ -153,3 +153,5 @@ int my_for(char **arguments, size_t taille)
     globfree(&globbuf);
     return 0;
 }
+// Fonctionne par exemple avec cette ligne de commande : for F in test/* -p 2 { echo "Trait: $F"; sleep 2; } en ayant créer un dossier avec 3 fichiers file1.txt, file2.txt et file3.txt 
+// Problmes avec autres lignes de commandes à revoir
