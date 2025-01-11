@@ -46,9 +46,15 @@ int commande_externe(char **ref)
         // Si le processus a été terminé par un signal
         if (WIFSIGNALED(status))
         {
-            // Mettre à jour la variable globale command_interrupted
+            // Mettre à jour la variable globale appropriée selon le signal
             extern volatile sig_atomic_t command_interrupted;
-            command_interrupted = 1;
+            extern volatile sig_atomic_t sigint_structured;
+            
+            if (WTERMSIG(status) == SIGINT) {
+                sigint_structured = 1;
+            } else {
+                command_interrupted = 1;
+            }
             return 255;
         }
 

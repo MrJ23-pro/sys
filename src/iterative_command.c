@@ -129,7 +129,14 @@ int process_directory_entry(char **arguments, size_t taille, size_t index, char 
             }
         }
 
-        tableau[i - index] = arg;
+        if (strcmp(arg, "$f") == 0)
+        {
+            tableau[i - index] = dynamic_path;
+        }
+        else
+        {
+            tableau[i - index] = arg;
+        }
     }
 
     tableau[j + 1] = NULL;
@@ -137,6 +144,12 @@ int process_directory_entry(char **arguments, size_t taille, size_t index, char 
     int result;
 
     result = execute_command(tableau, j + 1);
+
+    // Si SIGINT a été reçu, on arrête immédiatement
+    extern volatile sig_atomic_t sigint_structured;
+    if (sigint_structured) {
+        return result;
+    }
 
     // Libérer la mémoire des arguments dans tableau
 
@@ -276,6 +289,13 @@ int iterate_directory(char **arguments, size_t taille, size_t index, char **tabl
         free(dynamic_path);
         if (result > max_return_value) // Mettre à jour le maximum
             max_return_value = result;
+
+        // Si SIGINT a été reçu, on arrête la boucle
+        extern volatile sig_atomic_t sigint_structured;
+        if (sigint_structured) {
+            closedir(dirp);
+            return max_return_value;
+        }
     }
 
     closedir(dirp);

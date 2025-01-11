@@ -63,7 +63,12 @@ int execute_sequence(char **cmd)
             // Appeler la fonction execute_command pour exécuter le bloc complet
              result = execute_command(args, arg_index);
 
-            
+            // Si on reçoit SIGINT, on arrête la séquence
+            extern volatile sig_atomic_t sigint_structured;
+            if (sigint_structured) {
+                return result;
+            }
+
             if (result != 0)
             {
                 return result;
@@ -92,6 +97,11 @@ int execute_sequence(char **cmd)
 
             result = execute_command(args, arg_index);
           
+            // Si on reçoit SIGINT, on arrête la séquence
+            extern volatile sig_atomic_t sigint_structured;
+            if (sigint_structured) {
+                return result;
+            }
         }
     }
 
