@@ -194,7 +194,7 @@ int my_for(char **arguments, size_t taille)
     int debut_commande = verif_arguments(arguments, taille);
 
     if (debut_commande == -1)
-        return 1; 
+        return 1; // Erreur de syntaxe détectée
 
     // Analyse des arguments pour détecter -p et déterminer les commandes
     for (size_t i = 3; i < debut_commande - 1; i++)
