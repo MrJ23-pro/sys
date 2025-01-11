@@ -155,3 +155,6 @@ int my_for(char **arguments, size_t taille)
 }
 // Fonctionne par exemple avec cette ligne de commande : for F in test/* -p 2 { echo "Trait: $F"; sleep 2; } en ayant créer un dossier avec 3 fichiers file1.txt, file2.txt et file3.txt 
 // Problmes avec autres lignes de commandes à revoir
+
+
+// Autre méthode : gérer -p telle qu'une simple option au lieu de la traiter dans son ensemble
