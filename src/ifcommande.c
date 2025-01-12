@@ -152,17 +152,19 @@ int execute_if_command(IfCommand *if_cmd)
     // Retourne 0 par défaut si aucune commande "false_command" n'est exécutée
     return 0;
 }
-/*
-    Fonction pour libérer la mémoire d'une structure IfCommand
+
+   // Fonction pour libérer la mémoire d'une structure IfCommand
     
-*/
 void free_if_command(IfCommand *if_cmd) {
+
+        // Libère la mémoire des commandes de test
     if (if_cmd->test_command) {
         for (size_t i = 0; i < if_cmd->test_size; i++) {
             free(if_cmd->test_command[i]);
         }
         free(if_cmd->test_command);
     }
+        // Libère la mémoire des commandes à exécuter si la condition est vraie
 
     if (if_cmd->true_command) {
         for (size_t i = 0; i < if_cmd->true_size; i++) {
@@ -170,7 +172,7 @@ void free_if_command(IfCommand *if_cmd) {
         }
         free(if_cmd->true_command);
     }
-
+      // Libère la mémoire des commandes à exécuter si la condition est fausse
     if (if_cmd->false_command) {
         for (size_t i = 0; i < if_cmd->false_size; i++) {
             free(if_cmd->false_command[i]);
