@@ -45,9 +45,10 @@ AllCommands get_command_type(const char *command)
     {
         return EXIT;
     }
-    else if (strcmp(command, "if") == 0){
+    else if (strcmp(command, "if") == 0)
+    {
         return IF;
-    }  
+    }
     else // Sinon la commande est externe
     {
         return EXTERNE;
@@ -83,7 +84,14 @@ int execute_command(char **arguments, size_t taille)
     if (r == 3)
     {
         //  printf("ddd\n");
-        result = my_for(arguments, taille);
+        if (contains_pointVirgule(arguments, taille) && ((strcmp(arguments[0], "for")) != 0 || check_semicolon_after_for(arguments) != 1) && (strcmp(arguments[0], "if")) != 0)
+        {
+            result = execute_sequence(arguments);
+        }
+        else
+        {
+            result = my_for(arguments, taille);
+        }
     }
     else if (r != 0)
     {
@@ -184,15 +192,17 @@ void construire_prompt(char *prompt, size_t taille, int last_status, const char 
     extern volatile sig_atomic_t sigint_structured;
 
     char status[10];
-    
-        if (command_interrupted|| sigint_structured) {
-            snprintf(status, sizeof(status), "SIG");
-            command_interrupted = 0;
 
-        }else {
+    if (command_interrupted || sigint_structured)
+    {
+        snprintf(status, sizeof(status), "SIG");
+        command_interrupted = 0;
+    }
+    else
+    {
         snprintf(status, sizeof(status), "%d", last_status);
-        }
-    
+    }
+
     int limite_visible = 30 - (int)(strlen(status) + 4); // Limite du repertoire visible
 
     tronquer_repertoire(cwd, truncated_cwd, limite_visible); // Limiter le répertoire à 30 - taille fixe restante
@@ -228,12 +238,12 @@ char **parse_command(char *command, size_t *taille)
     token = strtok(command, " ");
     while (token != NULL)
     { // Tant que le token n'est pas NULL
-    
+
         if (strcmp(token, "|") == 0)
         {                            // Si le token est un pipe
             tokens[index++] = token; // On l'ajoute au tableau de tokens
         }
-         // Si le token est une redirection
+        // Si le token est une redirection
         // else if (strcmp(token, "<") == 0 || strcmp(token, ">") == 0 ||
         //          strcmp(token, ">>") == 0 || strcmp(token, "2>") == 0 ||
         //          strcmp(token, "2>>") == 0 || strcmp(token, ">|") == 0 || strcmp(token, "2>|") == 0)
@@ -375,4 +385,3 @@ int contains_redirection(char **arg, size_t *taille)
     // Retourne le statut final des redirections
     return val_retour_redirection;
 }
-
