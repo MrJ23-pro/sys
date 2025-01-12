@@ -5,10 +5,10 @@
 Pour configurer et compiler+executer le projet, utilisez **Make** :
 
 ```bash
-make 
+make
 
 ->Executer :
-./fsh 
+./fsh
 
 ->Test :
  ./test.sh
@@ -16,3 +16,4 @@ make
 
 
 
+```
