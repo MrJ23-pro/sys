@@ -8,7 +8,10 @@
 #include "commande_struct.h"
 #include "shell.h"
 
+
 // Fonction pour exécuter une séquence de commandes
+// cmd : tableau contenant les commandes et leurs arguments
+// Retourne 0 si toutes les commandes ont réussi, ou le code d'erreur de la première commande échouée
 int execute_sequence(char **cmd)
 {
     int result = 0;
@@ -95,10 +98,7 @@ int execute_sequence(char **cmd)
             {
                 current_cmd++;
             }
-            // for (int i = 0; i < arg_index; i++)
-            // {
-            //     printf("arguments %s\n", args[i]);
-            // }
+            
             result = execute_command(args, arg_index);
 
             // Si on reçoit SIGINT, on arrête la séquence
@@ -115,47 +115,42 @@ int execute_sequence(char **cmd)
 
 int check_semicolon_after_for(char **cmd)
 {
-    int current_cmd = 0; // Current command position
-    int brace_count = 0; // Brace counter to track { and }
+    int current_cmd = 0; // Position actuelle dans le tableau
+    int brace_count = 0; // Compteur pour accolades 
 
-    // Loop through the command tokens
+    // Parcourt les commandes du tableau
     while (cmd[current_cmd] != NULL)
     {
-        // If a 'for' command is found, check the braces
         if (strcmp(cmd[current_cmd], "for") == 0)
         {
-            // Process the entire 'for' loop until we find the closing brace '}'
-            current_cmd++; // Move past "for"
+            current_cmd++; // premier arg apres for
             while (cmd[current_cmd] != NULL)
             {
                 if (strcmp(cmd[current_cmd], "{") == 0)
                 {
-                    brace_count++; // Count opening braces
+                    brace_count++; // Incrémente le compteur pour chaque '{'
                 }
                 else if (strcmp(cmd[current_cmd], "}") == 0)
                 {
-                    brace_count--; // Count closing braces
+                    brace_count--; // Décrémente le compteur pour chaque '}'
                 }
-
-                // If we've found a closing brace, check for semicolon
+                // Si accolade fermante 
                 if (brace_count == 0 && strcmp(cmd[current_cmd], "}") == 0)
                 {
-                    // Move to the next token and check for semicolon
+                   // Si une accolade fermante est trouvée
                     current_cmd++;
                     if (cmd[current_cmd] != NULL && strcmp(cmd[current_cmd], ";") == 0)
                     {
-                        return 0; // Semicolon found after '}'
+                        return 0; // Point-virgule trouvé après '}'
                     }
                     else
                     {
-                        return 1; // No semicolon after '}'
+                        return 1; // Aucun point-virgule trouvé après '}'
                     }
                 }
 
                 current_cmd++;
             }
-
-            // If braces aren't balanced
             if (brace_count != 0)
             {
                 perror("Error: Unmatched braces in 'for' command.\n");
@@ -165,7 +160,6 @@ int check_semicolon_after_for(char **cmd)
 
         current_cmd++;
     }
-
-    // Return 1 if no 'for' command was found
+    // Retourne 1 si aucun point-virgule n'est trouvé
     return 1;
 }

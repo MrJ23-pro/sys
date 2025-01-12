@@ -35,9 +35,6 @@ void handle_sigterm(int sig) {
     sigterm_received = 1;
 }
 
-
-
-
 int main()
 {
     char prompt[1080]; // Initialise le prompt
@@ -47,9 +44,6 @@ int main()
     size_t taille = 0; // Initialise la taille
     int sig_received = 0; // Pour savoir si un signal a été reçu
 
-
- 
-    
     // Capturer SIGINT pour les commandes structurées
      struct sigaction sa;
     sigemptyset(&sa.sa_mask);
@@ -72,10 +66,6 @@ int main()
     // Boucle infinie pour le prompt
     while (1)
     {
-      
-        
-        
-
         if (getcwd(cwd, sizeof(cwd)) == NULL) // Récupere chemin du dossier courant et on le met dans cwd -> si erreur on break
         {
             perror("getcwd() error");
@@ -88,9 +78,6 @@ int main()
     }
 
         // Construire le prompt avec [SIG] si nécessaire
-        
-           
-      
 
         rl_outstream = stderr;       // On redirige les erreurs vers stderr
         commande = readline(prompt); // On lit la commande
@@ -113,13 +100,12 @@ int main()
         int old_in = dup(0);
         int old_out = dup(1); // On duplique la sortie standard
         int old_err = dup(2); // On duplique la sortie d'erreur
-                              // printf("0-je rentre dans while\n");
         val_retour_redirection = 0;
         char **argumentstest = parse_command(commande, &taille); // On parse la commande
-            sa.sa_handler = handle_sigint;
-    sigaction(SIGINT, &sa, NULL);
-    sa.sa_handler = handle_sigterm;
-    sigaction(SIGTERM, &sa, NULL);
+        sa.sa_handler = handle_sigint;
+        sigaction(SIGINT, &sa, NULL);
+        sa.sa_handler = handle_sigterm;
+        sigaction(SIGTERM, &sa, NULL);
 
         // On vérifie si la commande contient une redirection ou non
         if (val_retour_redirection != 1)
@@ -130,9 +116,9 @@ int main()
         {
             result = 1;
         }
-    sa.sa_handler = SIG_IGN;
-    sigaction(SIGINT, &sa, NULL);
-    sigaction(SIGTERM, &sa, NULL);
+       sa.sa_handler = SIG_IGN;
+       sigaction(SIGINT, &sa, NULL);
+       sigaction(SIGTERM, &sa, NULL);
 
 
         if (sigint_received){
