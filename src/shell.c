@@ -93,6 +93,13 @@ int execute_command(char **arguments, size_t taille)
             result = my_for(arguments, taille);
         }
     }
+    else if (r == 4)
+    {
+        if (contains_pipe(arguments, taille) && (strcmp(arguments[0], "for")) != 0 && (strcmp(arguments[0], "if")) != 0)
+        {
+            result = execute_pipelines(arguments);
+        }
+    }
     else if (r != 0)
     {
         // printf("rrrrr\n");
@@ -325,6 +332,11 @@ int contains_redirection(char **arg, size_t *taille)
     if (strcmp(arg[0], "for") == 0)
     {
         return 3;
+    }
+
+    if (contains_pipe(arg, *taille))
+    {
+        return 4;
     }
 
     size_t i = 0; // Indice pour parcourir les arguments
