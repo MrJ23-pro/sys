@@ -36,6 +36,7 @@ char **parse_command(char *command, size_t *taille); // Fonction qui parse la co
 int contains_pipe(char **args, size_t taille); // Fonction qui vérifie si la commande contient un pipe
 int contains_pointVirgule(char **args, size_t taille); // Fonction qui vérifie si la commande contient un point-virgule
 
+int contains_redirection(char **arg, size_t *taille); // Fonction qui vérifie si la commande contient une redirection
 
 
 

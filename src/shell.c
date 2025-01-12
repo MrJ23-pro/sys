@@ -60,6 +60,7 @@ static int result = 0; // Variable pour stocker le resultat de la commande
 // Fonction pour exécuter une commande avec ses arguments
 int execute_command(char **arguments, size_t taille)
 {
+
     // Vérifie si aucune commande n'a été spécifiée
     if (taille == 0 || arguments[0] == NULL)
     {
@@ -67,56 +68,91 @@ int execute_command(char **arguments, size_t taille)
         return 1;
     }
 
-   
-
-    // Si la commande contient un point-virgule, exécute une séquence de commandes
-    if (contains_pointVirgule(arguments, taille) && (strcmp(arguments[0], "for")) != 0 && (strcmp(arguments[0], "if")) != 0)
+    // for (size_t i = 0; i < taille; i++)
+    // {
+    //     if (arguments[i] != NULL)
+    //     {
+    //         printf("arguments[%zu] = '%s'\n", i, arguments[i]);
+    //     }
+    //     else
+    //     {
+    //         printf("arguments[%zu] = NULL\n", i);
+    //     }
+    // }
+    int r = contains_redirection(arguments, &taille);
+    if (r == 3)
     {
-        result = execute_sequence(arguments);
+        //  printf("ddd\n");
+        result = my_for(arguments, taille);
     }
-    // Si la commande contient un pipe, exécute les pipelines
-    else if (contains_pipe(arguments, taille) && (strcmp(arguments[0], "for")) != 0 && (strcmp(arguments[0], "if")) != 0)
+    else if (r != 0)
     {
-        result = execute_pipelines(arguments);
+        // printf("rrrrr\n");
+        result = r;
     }
     else
     {
-        // Récupère le type de la commande
-        AllCommands cmd_type = get_command_type(arguments[0]);
+        // for (size_t i = 0; i < taille; i++)
+        // {
+        //     if (arguments[i] != NULL)
+        //     {
+        //         printf("argumentsapres[%zu] = '%s'\n", i, arguments[i]);
+        //     }
+        //     else
+        //     {
+        //         printf("argumentsapres[%zu] = NULL\n", i);
+        //     }
+        // }
 
-        // Exécute la commande en fonction de son type
-        switch (cmd_type)
+        // Si la commande contient un point-virgule, exécute une séquence de commandes
+        if (contains_pointVirgule(arguments, taille) && (strcmp(arguments[0], "for")) != 0 && (strcmp(arguments[0], "if")) != 0)
         {
-        case CD:
-            result = mon_cd(arguments, taille);
-            break;
-        case PWD:
-            result = mon_pwd(taille);
-            break;
-        case FTYPE:
-            result = ftype(arguments, taille);
-            break;
-        case FOR:
-            result = my_for(arguments, taille);
-            break;
-        case EXIT:
-            result = exit_shell(result, arguments, taille);
-            break;
-        case IF:
-            IfCommand if_cmd;
+            result = execute_sequence(arguments);
+        }
+        // Si la commande contient un pipe, exécute les pipelines
+        else if (contains_pipe(arguments, taille) && (strcmp(arguments[0], "for")) != 0 && (strcmp(arguments[0], "if")) != 0)
+        {
+            result = execute_pipelines(arguments);
+        }
+        else
+        {
+            // Récupère le type de la commande
+            AllCommands cmd_type = get_command_type(arguments[0]);
 
-            // Analyse et exécute la commande conditionnelle "if"
-            if (parse_if_command(arguments, taille, &if_cmd))
+            // Exécute la commande en fonction de son type
+            switch (cmd_type)
             {
-                result = execute_if_command(&if_cmd);
-                free_if_command(&if_cmd);
+            case CD:
+                result = mon_cd(arguments, taille);
+                break;
+            case PWD:
+                result = mon_pwd(taille);
+                break;
+            case FTYPE:
+                result = ftype(arguments, taille);
+                break;
+            case FOR:
+                result = my_for(arguments, taille);
+                break;
+            case EXIT:
+                result = exit_shell(result, arguments, taille);
+                break;
+            case IF:
+                IfCommand if_cmd;
+
+                // Analyse et exécute la commande conditionnelle "if"
+                if (parse_if_command(arguments, taille, &if_cmd))
+                {
+                    result = execute_if_command(&if_cmd);
+                    free_if_command(&if_cmd);
+                }
+                break;
+            case EXTERNE:
+            default:
+                // Exécute une commande externe
+                result = commande_externe(arguments);
+                break;
             }
-            break;
-        case EXTERNE:
-        default:
-            // Exécute une commande externe
-            result = commande_externe(arguments);
-            break;
         }
     }
 
@@ -198,31 +234,31 @@ char **parse_command(char *command, size_t *taille)
             tokens[index++] = token; // On l'ajoute au tableau de tokens
         }
          // Si le token est une redirection
-        else if (strcmp(token, "<") == 0 || strcmp(token, ">") == 0 ||
-                 strcmp(token, ">>") == 0 || strcmp(token, "2>") == 0 ||
-                 strcmp(token, "2>>") == 0 || strcmp(token, ">|") == 0 || strcmp(token, "2>|") == 0)
-        {
-            // Si la commande précédente est exit
-            if (index > 0 && strcmp(tokens[index - 1], "exit") == 0)
-            {
+        // else if (strcmp(token, "<") == 0 || strcmp(token, ">") == 0 ||
+        //          strcmp(token, ">>") == 0 || strcmp(token, "2>") == 0 ||
+        //          strcmp(token, "2>>") == 0 || strcmp(token, ">|") == 0 || strcmp(token, "2>|") == 0)
+        // {
+        //     // Si la commande précédente est exit
+        //     if (index > 0 && strcmp(tokens[index - 1], "exit") == 0)
+        //     {
 
-                free(tokens);
-                exit_shell(EXIT_SUCCESS, NULL, 0); // Quitte immédiatement
-            }
+        //         free(tokens);
+        //         exit_shell(EXIT_SUCCESS, NULL, 0); // Quitte immédiatement
+        //     }
 
-            char *symb = token;        // On stocke le symbole de redirection
-            token = strtok(NULL, " "); // On récupère le token suivant
-            if (token == NULL)
-            {
-                printf("Erreur de syntaxe\n");
-                free(tokens);                      // On libère la mémoire
-                exit_shell(EXIT_FAILURE, NULL, 0); // On sort du shell
-            }
-            else if (token != NULL)
-            {                                                          // Si le token n'est pas NULL
-                val_retour_redirection = all_redirection(symb, token); // On effectue la redirection
-            }
-        }
+        //     char *symb = token;        // On stocke le symbole de redirection
+        //     token = strtok(NULL, " "); // On récupère le token suivant
+        //     if (token == NULL)
+        //     {
+        //         printf("Erreur de syntaxe\n");
+        //         free(tokens);                      // On libère la mémoire
+        //         exit_shell(EXIT_FAILURE, NULL, 0); // On sort du shell
+        //     }
+        //     else if (token != NULL)
+        //     {                                                          // Si le token n'est pas NULL
+        //         val_retour_redirection = all_redirection(symb, token); // On effectue la redirection
+        //     }
+        // }
         else
         {
             tokens[index++] = token; // On ajoute le token au tableau de tokens
@@ -272,5 +308,71 @@ int contains_pointVirgule(char **args, size_t taille)
         }
     }
     return 0;
+}
+int contains_redirection(char **arg, size_t *taille)
+{
+    // Si le premier argument est "for", retourne immédiatement une valeur spécifique
+    if (strcmp(arg[0], "for") == 0)
+    {
+        return 3;
+    }
+
+    size_t i = 0; // Indice pour parcourir les arguments
+
+    // Parcourt les arguments tant qu'il y en a
+    while (i < *taille)
+    {
+        // Vérifie si l'argument courant est une redirection
+        if (strcmp(arg[i], "<") == 0 || strcmp(arg[i], ">") == 0 ||
+            strcmp(arg[i], ">>") == 0 || strcmp(arg[i], "2>") == 0 ||
+            strcmp(arg[i], "2>>") == 0 || strcmp(arg[i], ">|") == 0 || strcmp(arg[i], "2>|") == 0)
+        {
+            // Si la commande précédente est "exit"
+            if (i > 0 && strcmp(arg[i - 1], "exit") == 0)
+            {
+                free(arg);                         // Libère la mémoire des arguments
+                exit_shell(EXIT_SUCCESS, NULL, 0); // Quitte immédiatement
+            }
+
+            // Récupère le symbole de redirection
+            char *symb = arg[i];
+
+            // Vérifie qu'il y a un fichier après le symbole
+            if (i + 1 >= *taille || arg[i + 1] == NULL)
+            {
+                printf("Erreur de syntaxe : redirection sans fichier.\n");
+                exit_shell(EXIT_FAILURE, NULL, 0); // Quitte en erreur
+            }
+
+            // Récupère le fichier cible
+            char *file = arg[i + 1];
+
+            // Effectue la redirection
+            val_retour_redirection = all_redirection(symb, file);
+
+            // Décale les éléments du tableau pour supprimer le symbole et le fichier
+            for (size_t j = i; j < *taille - 2; j++) // On déplace les éléments vers la gauche
+            {
+                arg[j] = arg[j + 2]; // On saute les deux éléments à supprimer
+            }
+
+            // Met les derniers éléments à NULL pour éviter des références indésirables
+            arg[*taille - 1] = NULL;
+            arg[*taille - 2] = NULL;
+
+            // Mise à jour de la taille du tableau
+            *taille -= 2;
+
+            // On reste au même indice pour vérifier l'élément suivant après le déplacement
+        }
+        else
+        {
+            // Passe à l'argument suivant si ce n'est pas une redirection
+            i++;
+        }
+    }
+
+    // Retourne le statut final des redirections
+    return val_retour_redirection;
 }
 
