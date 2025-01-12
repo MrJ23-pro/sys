@@ -57,7 +57,6 @@ AllCommands get_command_type(const char *command)
 // Variable pour stocker le resultat de la commande
 static int result = 0; // Variable pour stocker le resultat de la commande
 
-// Fonction pour executer la commande
 // Fonction pour exécuter une commande avec ses arguments
 int execute_command(char **arguments, size_t taille)
 {
@@ -69,21 +68,10 @@ int execute_command(char **arguments, size_t taille)
         return 1;
     }
 
-    // for (size_t i = 0; i < taille; i++)
-    // {
-    //     if (arguments[i] != NULL)
-    //     {
-    //         printf("arguments[%zu] = '%s'\n", i, arguments[i]);
-    //     }
-    //     else
-    //     {
-    //         printf("arguments[%zu] = NULL\n", i);
-    //     }
-    // }
+   
     int r = contains_redirection(arguments, &taille);
     if (r == 3)
     {
-        //  printf("ddd\n");
         if (contains_pointVirgule(arguments, taille) && ((strcmp(arguments[0], "for")) != 0 || check_semicolon_after_for(arguments) != 1) && (strcmp(arguments[0], "if")) != 0)
         {
             result = execute_sequence(arguments);
@@ -102,22 +90,10 @@ int execute_command(char **arguments, size_t taille)
     }
     else if (r != 0)
     {
-        // printf("rrrrr\n");
         result = r;
     }
     else
     {
-        // for (size_t i = 0; i < taille; i++)
-        // {
-        //     if (arguments[i] != NULL)
-        //     {
-        //         printf("argumentsapres[%zu] = '%s'\n", i, arguments[i]);
-        //     }
-        //     else
-        //     {
-        //         printf("argumentsapres[%zu] = NULL\n", i);
-        //     }
-        // }
 
         // Si la commande contient un point-virgule, exécute une séquence de commandes
         if (contains_pointVirgule(arguments, taille) && (strcmp(arguments[0], "for")) != 0 && (strcmp(arguments[0], "if")) != 0)
@@ -195,8 +171,8 @@ void construire_prompt(char *prompt, size_t taille, int last_status, const char 
     char truncated_cwd[31];                                              // Initilisation du repertoire tronqué
     const char *status_color = last_status == 0 ? ANSI_GREEN : ANSI_RED; // Couleur du status
     const char *dir_color = ANSI_BLUE;                                   // Couleur du repertoire
-    extern volatile sig_atomic_t command_interrupted;
-    extern volatile sig_atomic_t sigint_structured;
+    extern volatile sig_atomic_t command_interrupted;                    // Si ctrl c 
+    extern volatile sig_atomic_t sigint_structured;                      // Si SIGINT
 
     char status[10];
 
@@ -220,14 +196,6 @@ void construire_prompt(char *prompt, size_t taille, int last_status, const char 
              ANSI_RESET); // Construction du prompt
 }
 
-/*
-    -> Fonction pour parser la commande
-    -> On découpe la commande en tokens
-    -> On vérifie si c'est une redirection || un pipe
-    -> On effectue les redirections
-    -> On retourne le tableau de tokens
-
-*/
 char **parse_command(char *command, size_t *taille)
 {
     // Initialisation des variables
@@ -250,32 +218,7 @@ char **parse_command(char *command, size_t *taille)
         {                            // Si le token est un pipe
             tokens[index++] = token; // On l'ajoute au tableau de tokens
         }
-        // Si le token est une redirection
-        // else if (strcmp(token, "<") == 0 || strcmp(token, ">") == 0 ||
-        //          strcmp(token, ">>") == 0 || strcmp(token, "2>") == 0 ||
-        //          strcmp(token, "2>>") == 0 || strcmp(token, ">|") == 0 || strcmp(token, "2>|") == 0)
-        // {
-        //     // Si la commande précédente est exit
-        //     if (index > 0 && strcmp(tokens[index - 1], "exit") == 0)
-        //     {
-
-        //         free(tokens);
-        //         exit_shell(EXIT_SUCCESS, NULL, 0); // Quitte immédiatement
-        //     }
-
-        //     char *symb = token;        // On stocke le symbole de redirection
-        //     token = strtok(NULL, " "); // On récupère le token suivant
-        //     if (token == NULL)
-        //     {
-        //         printf("Erreur de syntaxe\n");
-        //         free(tokens);                      // On libère la mémoire
-        //         exit_shell(EXIT_FAILURE, NULL, 0); // On sort du shell
-        //     }
-        //     else if (token != NULL)
-        //     {                                                          // Si le token n'est pas NULL
-        //         val_retour_redirection = all_redirection(symb, token); // On effectue la redirection
-        //     }
-        // }
+       
         else
         {
             tokens[index++] = token; // On ajoute le token au tableau de tokens
