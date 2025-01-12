@@ -25,7 +25,7 @@ static int handle_single_redirection(char *file, int standard_fd)
         perror("open");
         return -1;
     }
-
+    // Redirige le descripteur standard vers le fichier
     if (dup2(fd, standard_fd) == -1)
     {
         perror("dup2");
@@ -36,10 +36,15 @@ static int handle_single_redirection(char *file, int standard_fd)
     close(fd);
     return 0;
 }
-
+/*
+ * Fonction pour exécuter une commande avec des pipes
+ * cmd : tableau contenant les arguments de la commande et les séparateurs "|"
+ * Retourne 0 si la commande s'est exécutée avec succès, sinon retourne un code d'erreur
+ */
 int execute_pipelines(char **cmd)
 {
     int cmd_count = 1;
+  // Compte le nombre de commandes en vérifiant les séparateurs "|"
     for (int i = 0; cmd[i] != NULL; i++)
     {
         if (strcmp(cmd[i], "|") == 0)
@@ -48,12 +53,12 @@ int execute_pipelines(char **cmd)
         }
     }
 
-    int pipes[cmd_count - 1][2];
-    pid_t pids[cmd_count];
-    int current_cmd = 0;
-    int cmd_index = 0;
+    int pipes[cmd_count - 1][2]; // Tableau pour stocker les pipes
+    pid_t pids[cmd_count];   // Tableau pour stocker les PID des processus enfants
+    int current_cmd = 0;    // Indice de la commande actuelle
+    int cmd_index = 0;      // Indice dans le tableau d'argumentsd
 
-    // Create all pipes
+    // Création des pipes
     for (int i = 0; i < cmd_count - 1; i++)
     {
         if (pipe(pipes[i]) == -1)
@@ -62,13 +67,15 @@ int execute_pipelines(char **cmd)
             return 1;
         }
     }
+   // Boucle pour exécuter chaque commande séparée par un pipe
 
     while (current_cmd < cmd_count)
     {
-        char *args[BUFFER_SIZE];
-        int arg_index = 0;
+        char *args[BUFFER_SIZE];  // Tableau pour les arguments de la commande actuelle
+        int arg_index = 0;        // Indice des arguments pour la commande actuelle
 
-        // Extract the current command's arguments
+
+        // Extraction des arguments de la commande actuelle
         while (cmd[cmd_index] != NULL && strcmp(cmd[cmd_index], "|") != 0)
         {
             args[arg_index++] = cmd[cmd_index++];
@@ -77,7 +84,7 @@ int execute_pipelines(char **cmd)
 
         if (cmd[cmd_index] != NULL)
         {
-            cmd_index++; // Skip the "|"
+            cmd_index++; // Ignorer "|"
         }
 
         pids[current_cmd] = fork();
@@ -89,7 +96,7 @@ int execute_pipelines(char **cmd)
 
         if (pids[current_cmd] == 0)
         {
-            // Child process: Set up pipes
+            // Redirection de l'entrée standard si ce n'est pas la première commande
             if (current_cmd > 0)
             {
                 if (dup2(pipes[current_cmd - 1][0], STDIN_FILENO) == -1)
@@ -98,6 +105,8 @@ int execute_pipelines(char **cmd)
                     exit(1);
                 }
             }
+// Redirection de la sortie standard si ce n'est pas la dernière commande
+
             if (current_cmd < cmd_count - 1)
             {
                 if (dup2(pipes[current_cmd][1], STDOUT_FILENO) == -1)
@@ -107,19 +116,19 @@ int execute_pipelines(char **cmd)
                 }
             }
 
-            // Close all pipes
+            // Ferme tous les pipes
             for (int i = 0; i < cmd_count - 1; i++)
             {
                 close(pipes[i][0]);
                 close(pipes[i][1]);
             }
 
-            // Execute the command using execute_command
+            // Execute la commande
             int result = execute_command(args, arg_index);
-            exit(result); // Exit with the result of the command
+            exit(result); 
         }
 
-        // Parent: Close unused pipe ends
+        // Fermeture pipes
         if (current_cmd > 0)
         {
             close(pipes[current_cmd - 1][0]);
@@ -132,7 +141,7 @@ int execute_pipelines(char **cmd)
         current_cmd++;
     }
 
-    // Parent: Wait for all children
+    // Parents attendent enfants 
     int status;
     int last_status = 0;
     for (int i = 0; i < cmd_count; i++)
