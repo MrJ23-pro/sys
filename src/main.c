@@ -20,7 +20,6 @@ extern int val_retour_redirection; // Variable pour stocker le resultat de la re
 // Variable globale pour indiquer si une commande a été interrompue par un signal
 volatile sig_atomic_t command_interrupted = 0;
 volatile sig_atomic_t sigint_received = 0;
-volatile sig_atomic_t sigterm_received = 0;
 volatile sig_atomic_t sigint_structured = 0; // Indique si SIGINT a été reçu pour une commande structurée
 
 
@@ -30,10 +29,6 @@ void handle_sigint(int sig) {
     sigint_structured = 1; // Indique qu'une commande structurée doit être stoppée
 }
 
-// Gestionnaire pour SIGTERM
-void handle_sigterm(int sig) {
-    sigterm_received = 1;
-}
 
 int main()
 {
@@ -53,14 +48,14 @@ int main()
     sa.sa_handler = handle_sigint;
     if (sigaction(SIGINT, &sa, NULL) < 0) {
         perror("sigaction(SIGINT)");
-        exit(EXIT_FAILURE);
+        exit_shell(EXIT_FAILURE,NULL,0);
     }
 
     // Gestion de SIGTERM (ignoré par défaut)
     sa.sa_handler = SIG_IGN;
     if (sigaction(SIGTERM, &sa, NULL) < 0) {
         perror("sigaction(SIGTERM)");
-        exit(EXIT_FAILURE);
+        exit_shell(EXIT_FAILURE,NULL,0);
     }
 
     // Boucle infinie pour le prompt
@@ -71,11 +66,9 @@ int main()
             perror("getcwd() error");
             break;
         }
-          if (command_interrupted || sigint_structured) {
+       
         construire_prompt(prompt, sizeof(prompt), result, cwd); // Prompt avec [SIG]
-    } else {
-        construire_prompt(prompt, sizeof(prompt), result, cwd); // Prompt normal
-    }
+   
 
         // Construire le prompt avec [SIG] si nécessaire
 
@@ -104,7 +97,6 @@ int main()
         char **argumentstest = parse_command(commande, &taille); // On parse la commande
         sa.sa_handler = handle_sigint;
         sigaction(SIGINT, &sa, NULL);
-        sa.sa_handler = handle_sigterm;
         sigaction(SIGTERM, &sa, NULL);
 
         // On vérifie si la commande contient une redirection ou non
@@ -124,9 +116,6 @@ int main()
         if (sigint_received){
             sigint_received = 0;
         }
-        if (sigterm_received){
-            sigterm_received = 0;
-        }
          if (sigint_structured) {
         sigint_structured = 0; // Réinitialiser la variable pour la prochaine commande
         command_interrupted = 1; // Indiquer que le prochain prompt doit afficher [SIG]
@@ -142,6 +131,7 @@ int main()
         dup2(old_out, 1); // On redirige la sortie standard
         dup2(old_err, 2); // On redirige la sortie d'erreur
 
+        close(old_in); // SOutenance -> On ferme l'entrée
         close(old_out); // On ferme la sortie standard
         close(old_err); // On ferme la sortie d'erreur
 

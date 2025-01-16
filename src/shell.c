@@ -70,7 +70,7 @@ int execute_command(char **arguments, size_t taille)
 
    
     int r = contains_redirection(arguments, &taille);
-    if (r == 3)
+    if (r == FOR)
     {
         if (contains_pointVirgule(arguments, taille) && ((strcmp(arguments[0], "for")) != 0 || check_semicolon_after_for(arguments) != 1) && (strcmp(arguments[0], "if")) != 0)
         {
@@ -274,7 +274,7 @@ int contains_redirection(char **arg, size_t *taille)
     // Si le premier argument est "for", retourne immédiatement une valeur spécifique
     if (strcmp(arg[0], "for") == 0)
     {
-        return 3;
+        return FOR;
     }
 
     if (contains_pipe(arg, *taille))

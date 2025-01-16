@@ -8,7 +8,6 @@
 #include "commande_struct.h"
 #include "shell.h"
 
-
 // Fonction pour exécuter une séquence de commandes
 // cmd : tableau contenant les commandes et leurs arguments
 // Retourne 0 si toutes les commandes ont réussi, ou le code d'erreur de la première commande échouée
@@ -23,6 +22,7 @@ int execute_sequence(char **cmd)
         if (strcmp(cmd[current_cmd], "for") == 0 && check_semicolon_after_for(cmd) == 1)
         {
             // Construction de la commande complète
+
             char *args[BUFFER_SIZE];
             int arg_index = 0;
             int brace_count = 0;
@@ -47,7 +47,7 @@ int execute_sequence(char **cmd)
                 // Verifie si l'accolade fermante est manquante
                 if (brace_count < 0)
                 {
-                    perror("Erreur : accolades non équilibrées dans la commande 'for'.\n");
+                    perror("Erreur : accolades non équilibrées dans la commande 'for'.\n");
                     return 1;
                 }
 
@@ -58,7 +58,7 @@ int execute_sequence(char **cmd)
             // Vérifier si l'accolade fermante est manquante
             if (brace_count != 0)
             {
-                perror("Erreur : accolades non équilibrées dans la commande 'for'.\n");
+                perror("Erreur : accolades non équilibrées dans la commande 'for'.\n");
                 return 1;
             }
             // Terminer les arguments par NULL
@@ -78,8 +78,9 @@ int execute_sequence(char **cmd)
                 return result;
             }
         }
-        else
+        else if (check_semicolon_after_for(cmd) == 1)
         {
+
             // Construire la commande actuelle jusqu'au prochain ';'
             char *args[BUFFER_SIZE];
             int arg_index = 0;
@@ -98,7 +99,37 @@ int execute_sequence(char **cmd)
             {
                 current_cmd++;
             }
-            
+
+            result = execute_command(args, arg_index);
+
+            // Si on reçoit SIGINT, on arrête la séquence
+            extern volatile sig_atomic_t sigint_structured;
+            if (sigint_structured)
+            {
+                return result;
+            }
+        }
+        else
+        {
+            // Construire la commande actuelle jusqu'au prochain ';'
+            char *args[BUFFER_SIZE];
+            int arg_index = 0;
+
+            // Ajouter les arguments à la commande
+            while (cmd[current_cmd] != NULL && (strcmp(cmd[current_cmd], ";") != 0 || strcmp(cmd[current_cmd - 1], "}") != 0))
+            {
+                args[arg_index++] = cmd[current_cmd++];
+            }
+
+            // Terminer la commande par NULL pour compatibilité avec execute_command
+            args[arg_index] = NULL;
+
+            // Passer au prochain argument après ';'
+            if (cmd[current_cmd] != NULL && strcmp(cmd[current_cmd], ";") == 0)
+            {
+                current_cmd++;
+            }
+
             result = execute_command(args, arg_index);
 
             // Si on reçoit SIGINT, on arrête la séquence
@@ -116,7 +147,7 @@ int execute_sequence(char **cmd)
 int check_semicolon_after_for(char **cmd)
 {
     int current_cmd = 0; // Position actuelle dans le tableau
-    int brace_count = 0; // Compteur pour accolades 
+    int brace_count = 0; // Compteur pour accolades
 
     // Parcourt les commandes du tableau
     while (cmd[current_cmd] != NULL)
@@ -134,10 +165,10 @@ int check_semicolon_after_for(char **cmd)
                 {
                     brace_count--; // Décrémente le compteur pour chaque '}'
                 }
-                // Si accolade fermante 
+                // Si accolade fermante
                 if (brace_count == 0 && strcmp(cmd[current_cmd], "}") == 0)
                 {
-                   // Si une accolade fermante est trouvée
+                    // Si une accolade fermante est trouvée
                     current_cmd++;
                     if (cmd[current_cmd] != NULL && strcmp(cmd[current_cmd], ";") == 0)
                     {

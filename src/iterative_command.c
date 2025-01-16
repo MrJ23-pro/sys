@@ -137,14 +137,9 @@ int process_directory_entry(char **arguments, size_t taille, size_t index, char 
             }
         }
 
-        if (strcmp(arg, "$f") == 0)
-        {
-            tableau[i - index] = dynamic_path;
-        }
-        else
-        {
-            tableau[i - index] = arg;
-        }
+       
+        tableau[i - index] = arg;
+        
     }
 
     tableau[j + 1] = NULL;
@@ -188,26 +183,12 @@ int iterate_directory(char **arguments, size_t taille, size_t index, char **tabl
         return 1;
     }
 
-    int active_processes = 0;
+    int active_processes = 1; //Soutenance -> Probleme option p avec active_processes 0
     int max_return_value = 0;
 
     // Mode parallèle
     if (options->opt_p > 0) {
-        int file_count = 0;
         struct dirent *entry;
-
-        // Compter le nombre de fichiers dans le répertoire
-        while ((entry = readdir(dirp)) != NULL) {
-            if (strcmp(entry->d_name, ".") == 0 || strcmp(entry->d_name, "..") == 0)
-                continue;
-            if (!options->opt_A && entry->d_name[0] == '.')
-                continue;
-            file_count++;
-        }
-
-        // Revenir au début du répertoire
-        rewinddir(dirp);
-
         // Traiter chaque fichier en parallèle
         while ((entry = readdir(dirp)) != NULL) {
             if (strcmp(entry->d_name, ".") == 0 || strcmp(entry->d_name, "..") == 0)
@@ -221,6 +202,7 @@ int iterate_directory(char **arguments, size_t taille, size_t index, char **tabl
                 wait(&status);
                 active_processes--;
                 if (WIFEXITED(status)) {
+                  
                     int exit_status = WEXITSTATUS(status);
                     if (exit_status > max_return_value)
                         max_return_value = exit_status;
@@ -237,14 +219,19 @@ int iterate_directory(char **arguments, size_t taille, size_t index, char **tabl
                 char *dynamic_path = strdup(path);
                 if (!dynamic_path) {
                     perror("Erreur d'allocation mémoire");
-                    exit(1);
+                    exit_shell(1,NULL,0);
                 }
 
                 int result = process_directory_entry(arguments, taille, index, dynamic_path, tableau, j);
                 free(dynamic_path);
-                exit(result);
+                exit_shell(result,NULL,0);
             } else if (pid > 0) {
+             
+                   
                 active_processes++;
+           
+                
+            
             } else {
                 perror("Erreur lors du fork");
             }

@@ -24,7 +24,7 @@ int commande_externe(char **ref)
     {
         execvp(ref[0], ref);
         perror("execvp");
-        exit(1);
+        exit_shell(1, NULL, 0);
     }
     else
     {

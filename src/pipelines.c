@@ -8,34 +8,8 @@
 #include "pipelines.h"
 #include "external_command.h"
 #include "shell.h"
+#include "internal_command.h"
 
-/*
- * Fonction pour exécuter une commande avec des pipes
- * cmd : tableau d'arguments
- * Retourne 0 si la commande a été exécutée avec succès, 1 sinon
- */
-static int handle_single_redirection(char *file, int standard_fd)
-{
-    int fd;
-
-    // Mode écrasement par défaut pour les pipelines
-    fd = open(file, O_WRONLY | O_CREAT | O_TRUNC, 0644);
-    if (fd == -1)
-    {
-        perror("open");
-        return -1;
-    }
-    // Redirige le descripteur standard vers le fichier
-    if (dup2(fd, standard_fd) == -1)
-    {
-        perror("dup2");
-        close(fd);
-        return -1;
-    }
-
-    close(fd);
-    return 0;
-}
 /*
  * Fonction pour exécuter une commande avec des pipes
  * cmd : tableau contenant les arguments de la commande et les séparateurs "|"
@@ -102,7 +76,7 @@ int execute_pipelines(char **cmd)
                 if (dup2(pipes[current_cmd - 1][0], STDIN_FILENO) == -1)
                 {
                     perror("dup2");
-                    exit(1);
+                    exit_shell(1, NULL, 0);
                 }
             }
 // Redirection de la sortie standard si ce n'est pas la dernière commande
@@ -112,7 +86,7 @@ int execute_pipelines(char **cmd)
                 if (dup2(pipes[current_cmd][1], STDOUT_FILENO) == -1)
                 {
                     perror("dup2");
-                    exit(1);
+                    exit_shell(1,NULL, 0);
                 }
             }
 
@@ -125,7 +99,7 @@ int execute_pipelines(char **cmd)
 
             // Execute la commande
             int result = execute_command(args, arg_index);
-            exit(result); 
+            exit_shell(result,NULL, 0); 
         }
 
         // Fermeture pipes
@@ -145,12 +119,17 @@ int execute_pipelines(char **cmd)
     int status;
     int last_status = 0;
     for (int i = 0; i < cmd_count; i++)
-    {
+    {   
         waitpid(pids[i], &status, 0);
         if (i == cmd_count - 1)
         {
-            last_status = WEXITSTATUS(status);
+            if (WIFEXITED(status))
+            {   
+     
+                last_status = WEXITSTATUS(status);
+            }
         }
+
     }
 
     return last_status;
